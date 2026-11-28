@@ -270,6 +270,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'lakeDistrictHotDog.webp',
+		title: 'Lake District Hot Dog',
+		description: 'A Hot Dog on the shaws of Lake Windermere',
+		width: 900, height: 1600,
+		lat: 54.3627, lng: -2.9228,
+		rating: 3,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
