@@ -306,6 +306,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'whistlingSands.webp',
+		title: 'Whistling Sands',
+		description: 'Cooking it up on the beach',
+		width: 1200, height: 1600,
+		lat: 52.836, lng: -4.7239,
+		rating: 2,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
