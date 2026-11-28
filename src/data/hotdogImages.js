@@ -324,6 +324,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'amsterdam2.webp',
+		title: 'Amsterdam',
+		description: 'Family trip to Amsterdam',
+		width: 760, height: 1344,
+		lat: 52.3724, lng: 4.892,
+		rating: 3,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
