@@ -261,6 +261,15 @@ export const hotdogImages = [
 		date: '2026-11-27'
 	},
 	{
+		file: 'helsbyTapRooms.webp',
+		title: 'Helsby Tap Rooms',
+		description: 'A Helsby Tap Room Hotdog. Can\'t remember the Hotdog vender.',
+		width: 1200, height: 1600,
+		lat: 53.2751, lng: -2.771,
+		rating: 4,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
