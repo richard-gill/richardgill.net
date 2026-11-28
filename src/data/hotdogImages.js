@@ -297,6 +297,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'bamburghVillage.webp',
+		title: 'Bamburgh Village',
+		description: 'Hot Dog in front of beautiful Bamburgh Castle',
+		width: 1200, height: 1600,
+		lat: 55.6075, lng: -1.715,
+		rating: 3,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
