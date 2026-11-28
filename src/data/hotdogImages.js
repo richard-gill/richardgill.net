@@ -279,6 +279,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'heraklionInternationalAirport.webp',
+		title: 'Heraklion International Airport',
+		description: 'Airport Hotdog. The end of a great family holiday to Crete!',
+		width: 1200, height: 1600,
+		lat: 35.341, lng: 25.1818,
+		rating: 2,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
