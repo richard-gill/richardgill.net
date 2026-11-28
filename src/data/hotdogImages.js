@@ -315,6 +315,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'seftonParkFoodFestival.webp',
+		title: 'Sefton Park Food Festival',
+		description: 'Piggy Smalls Liverpool food festival',
+		width: 1200, height: 1600,
+		lat: 53.3834, lng: -2.9359,
+		rating: 4,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
