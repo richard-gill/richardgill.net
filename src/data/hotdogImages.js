@@ -288,6 +288,15 @@ export const hotdogImages = [
 		date: '2026-11-28'
 	},
 	{
+		file: 'coolCatsChamonix.webp',
+		title: 'Cool Cats Chamonix',
+		description: 'Jack\'s first Cool Cats',
+		width: 1200, height: 1600,
+		lat: 45.9245, lng: 6.8706,
+		rating: 2,
+		date: '2026-11-28'
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
