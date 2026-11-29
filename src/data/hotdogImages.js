@@ -169,7 +169,7 @@ export const hotdogImages = [
 		file: 'legoland.webp',
 		title: 'Legoland',
 		country: 'United Kingdom',
-		date: '',
+		date: '2023-07-30',
 		description: 'A hot dog at Legoland. No assembly required.',
 		width: 1536, height: 2048,
 		lat: 51.6865, lng: -0.6484
