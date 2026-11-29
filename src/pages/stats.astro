@@ -1,0 +1,199 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { hotdogImages } from '../data/hotdogImages.js';
+import { hotdogsBought } from '../data/hotdogsBought.js';
+
+// Every real hot dog (skip the "Where Next?" placeholder).
+const dogs = hotdogImages.filter((h) => h.file !== 'wherenext.webp');
+const located = dogs.filter((h) => typeof h.lat === 'number' && typeof h.lng === 'number');
+
+// Countries, most hot dogs first.
+const byCountry = Object.entries(
+	dogs.reduce((acc, h) => {
+		if (h.country) acc[h.country] = (acc[h.country] || 0) + 1;
+		return acc;
+	}, {}),
+).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const maxCountry = byCountry[0]?.[1] || 1;
+
+// Ratings.
+const rated = dogs.filter((h) => Number(h.rating) > 0);
+const avgRating = rated.length ? rated.reduce((s, h) => s + Number(h.rating), 0) / rated.length : 0;
+const topScore = Math.max(0, ...rated.map((h) => Number(h.rating)));
+const topRated = rated.filter((h) => Number(h.rating) === topScore);
+
+// Distances (great-circle, miles).
+const toRad = (d) => (d * Math.PI) / 180;
+const miles = (a, b) => {
+	const dLat = toRad(b.lat - a.lat);
+	const dLng = toRad(b.lng - a.lng);
+	const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+	return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+};
+let furthest = { a: null, b: null, d: 0 };
+for (let i = 0; i < located.length; i++)
+	for (let j = i + 1; j < located.length; j++) {
+		const d = miles(located[i], located[j]);
+		if (d > furthest.d) furthest = { a: located[i], b: located[j], d };
+	}
+const pick = (cmp) => located.reduce((best, h) => (cmp(h, best) ? h : best), located[0]);
+const extremes = located.length
+	? [
+			{ label: 'Furthest north', dog: pick((h, b) => h.lat > b.lat) },
+			{ label: 'Furthest south', dog: pick((h, b) => h.lat < b.lat) },
+			{ label: 'Furthest east', dog: pick((h, b) => h.lng > b.lng) },
+			{ label: 'Furthest west', dog: pick((h, b) => h.lng < b.lng) },
+		]
+	: [];
+
+const totalBought = Object.values(hotdogsBought).reduce((s, n) => s + (Number(n) || 0), 0);
+const fmtMiles = (n) => Math.round(n).toLocaleString('en-GB');
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+
+const tiles = [
+	{ value: dogs.length, label: 'hot dogs eaten', icon: '🌭' },
+	{ value: byCountry.length, label: byCountry.length === 1 ? 'country' : 'countries', icon: '🌍' },
+	{ value: furthest.d ? fmtMiles(furthest.d) : '–', label: 'miles between the furthest two', icon: '✈️' },
+	{ value: totalBought, label: totalBought === 1 ? 'bought by a fan' : 'bought by fans', icon: '💷' },
+];
+
+const imagesJson = JSON.stringify(dogs.map(({ file, title }) => ({ file, title })));
+---
+
+<BaseLayout
+	title="Hot Dog World Tour Stats"
+	description="Hot Dog World Tour by the numbers: hot dogs eaten, countries visited, the furthest-flung frankfurters and the best-rated bangers."
+>
+	<header class="text-center mb-8">
+		<h1 class="text-3xl md:text-4xl font-black mb-1">📊 World Tour Stats</h1>
+		<p class="text-gray-400">The Hot Dog World Tour by the numbers.</p>
+	</header>
+
+	<main class="max-w-3xl mx-auto mb-8 space-y-10">
+		<!-- Headline numbers -->
+		<section class="grid grid-cols-2 md:grid-cols-4 gap-3" aria-label="Headline numbers">
+			{tiles.map((t) => (
+				<div class="bg-[#242424] rounded-xl p-4 text-center">
+					<div class="text-2xl" aria-hidden="true">{t.icon}</div>
+					<div class="text-3xl font-black text-red-400 tabular-nums">{t.value}</div>
+					<div class="text-sm text-gray-400 leading-tight">{t.label}</div>
+				</div>
+			))}
+		</section>
+
+		<!-- Countries -->
+		<section aria-labelledby="countries-heading">
+			<h2 id="countries-heading" class="text-xl font-bold mb-3">Hot dogs by country</h2>
+			<ul class="space-y-2">
+				{byCountry.map(([country, n]) => (
+					<li class="flex items-center gap-3">
+						<span class="w-32 sm:w-40 shrink-0 text-sm truncate">{country}</span>
+						<span class="flex-1 h-5 bg-[#242424] rounded overflow-hidden">
+							<span class="block h-full bg-gradient-to-r from-red-600 to-red-400 rounded" style={`width:${(n / maxCountry) * 100}%`}></span>
+						</span>
+						<span class="w-8 text-right text-sm tabular-nums text-gray-300">{n}</span>
+					</li>
+				))}
+			</ul>
+		</section>
+
+		<!-- Ratings -->
+		<section aria-labelledby="ratings-heading">
+			<h2 id="ratings-heading" class="text-xl font-bold mb-3">My ratings</h2>
+			{rated.length === 0 ? (
+				<p class="text-gray-400">No star ratings yet.</p>
+			) : (
+				<div class="grid sm:grid-cols-2 gap-3">
+					<div class="bg-[#242424] rounded-xl p-4">
+						<div class="text-sm text-gray-400">Average rating</div>
+						<div class="text-3xl font-black text-yellow-400">{avgRating.toFixed(1)} <span class="text-lg">/ 5</span></div>
+						<div class="text-sm text-gray-500">from {rated.length} rated hot dog{rated.length === 1 ? '' : 's'}</div>
+					</div>
+					<div class="bg-[#242424] rounded-xl p-4">
+						<div class="text-sm text-gray-400">My top-rated</div>
+						<div class="text-yellow-400 tracking-wider" aria-label={`${topScore} out of 5 stars`}>{stars(topScore)}</div>
+						<div class="font-semibold">{topRated.map((h) => h.title).join(', ')}</div>
+					</div>
+				</div>
+			)}
+		</section>
+
+		<!-- Hot or Not leaders (live) -->
+		<section aria-labelledby="hon-heading">
+			<h2 id="hon-heading" class="text-xl font-bold mb-3">What visitors think</h2>
+			<div id="hon" class="grid sm:grid-cols-2 gap-3">
+				<p class="text-gray-400">Loading Hot or Not votes…</p>
+			</div>
+			<a href="/hotornot" class="inline-block mt-3 text-red-400 text-sm no-underline hover:underline">🔥 Cast your votes</a>
+		</section>
+
+		<!-- Extremes -->
+		{located.length > 1 && (
+			<section aria-labelledby="extremes-heading">
+				<h2 id="extremes-heading" class="text-xl font-bold mb-3">Far-flung frankfurters</h2>
+				<div class="grid grid-cols-2 gap-3">
+					{extremes.map(({ label, dog }) => (
+						<div class="bg-[#242424] rounded-xl overflow-hidden flex items-center gap-3">
+							<img src={`/images/thumbs/sm/${dog.file}`} alt="" width="64" height="64" loading="lazy" class="w-16 h-16 object-cover shrink-0" />
+							<div class="min-w-0 pr-2">
+								<div class="text-xs text-gray-400">{label}</div>
+								<div class="font-semibold text-sm truncate">{dog.title}</div>
+							</div>
+						</div>
+					))}
+				</div>
+				<p class="text-sm text-gray-400 mt-3">
+					The two furthest apart: <strong class="text-white">{furthest.a.title}</strong> and
+					<strong class="text-white">{furthest.b.title}</strong>, {fmtMiles(furthest.d)} miles apart.
+				</p>
+			</section>
+		)}
+	</main>
+
+	<div class="text-center space-x-4">
+		<a href="/timeline" class="text-red-400 text-sm no-underline hover:underline">🗓️ Timeline</a>
+		<a href="/map" class="text-red-400 text-sm no-underline hover:underline">🗺️ Map</a>
+		<a href="/" class="text-red-400 text-sm no-underline hover:underline">← Gallery</a>
+	</div>
+
+	<script type="application/json" id="stats-images" set:html={imagesJson}></script>
+	<script>
+		import { fetchTotals, votingEnabled } from '../scripts/hotornot.js';
+
+		const box = document.getElementById('hon');
+		const images = JSON.parse(document.getElementById('stats-images').textContent);
+		const esc = (s) =>
+			String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+		const card = (label, img, line) =>
+			`<div class="bg-[#242424] rounded-xl overflow-hidden flex items-center gap-3">` +
+			`<img src="/images/thumbs/sm/${encodeURIComponent(img.file)}" alt="" width="64" height="64" class="w-16 h-16 object-cover shrink-0">` +
+			`<div class="min-w-0 pr-2"><div class="text-xs text-gray-400">${label}</div>` +
+			`<div class="font-semibold text-sm truncate">${esc(img.title)}</div>` +
+			`<div class="text-xs text-gray-500">${line}</div></div></div>`;
+
+		(async () => {
+			if (!votingEnabled) return (box.innerHTML = '<p class="text-gray-400">Voting isn\'t connected.</p>');
+			try {
+				const totals = await fetchTotals();
+				const rows = images
+					.map((img) => {
+						const t = totals[img.file] || { hot: 0, notHot: 0 };
+						const total = t.hot + t.notHot;
+						return { img, total, pct: total ? Math.round((t.hot / total) * 100) : null };
+					})
+					.filter((r) => r.total > 0);
+				if (!rows.length) return (box.innerHTML = '<p class="text-gray-400">No votes yet. Be the first!</p>');
+				const hottest = [...rows].sort((a, b) => b.pct - a.pct || b.total - a.total)[0];
+				const nottest = [...rows].sort((a, b) => a.pct - b.pct || b.total - a.total)[0];
+				const votes = rows.reduce((s, r) => s + r.total, 0);
+				box.innerHTML =
+					card('🔥 Hottest', hottest.img, `${hottest.pct}% hot · ${hottest.total} votes`) +
+					card('❄️ Nottest', nottest.img, `${100 - nottest.pct}% not · ${nottest.total} votes`) +
+					`<p class="text-sm text-gray-400 sm:col-span-2">${votes} vote${votes === 1 ? '' : 's'} cast so far.</p>`;
+			} catch (e) {
+				box.innerHTML = `<p class="text-red-400">${esc(e.message)}</p>`;
+			}
+		})();
+	</script>
+</BaseLayout>

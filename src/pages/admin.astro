@@ -73,6 +73,20 @@ import '../styles/global.css';
 				<textarea id="description" rows="3" class="field mt-1" placeholder="A hot dog from..."></textarea>
 			</label>
 
+			<label class="block">
+				<span class="text-sm text-gray-300">Bought by <span class="text-gray-500">(optional, from the PayPal note)</span></span>
+				<input id="boughtBy" class="field mt-1" placeholder="e.g. Sarah" maxlength="60" />
+			</label>
+
+			<label class="block">
+				<span class="text-sm text-gray-300">Date eaten</span>
+				<input id="eatenDate" type="date" class="field mt-1" />
+				<span class="block text-xs text-gray-500 mt-1">
+					Adding an older hot dog? Change this to when you ate it, or clear it if you can't remember.
+					Only the newest date counts for "days since my last hot dog".
+				</span>
+			</label>
+
 			<div class="block">
 				<span class="text-sm text-gray-300">Rating <span class="text-gray-500">(optional)</span></span>
 				<div id="stars" class="flex gap-1 mt-1" role="radiogroup" aria-label="Rating">
@@ -94,6 +108,10 @@ import '../styles/global.css';
 				</div>
 				<div id="map"></div>
 				<p class="text-xs text-gray-500">Tap the map to set or adjust the location.</p>
+				<label class="block">
+					<span class="text-sm text-gray-300">Country <span class="text-gray-500">(filled in from the location)</span></span>
+					<input id="country" class="field mt-1" placeholder="e.g. United Kingdom" maxlength="60" />
+				</label>
 			</div>
 
 			<button id="publishBtn" class="btn w-full">Publish</button>
@@ -121,6 +139,19 @@ import '../styles/global.css';
 					))}
 				</div>
 				<p id="boughtStatus" class="text-sm text-gray-300"></p>
+			</div>
+
+			<!-- Backfill dates for the timeline -->
+			<div class="border-t border-gray-700 pt-5 space-y-3">
+				<h2 class="text-xl font-bold">🗓️ Add missing dates</h2>
+				<p class="text-sm text-gray-400">
+					For the timeline. The month is enough. Undated hot dogs are listed first; change any you remember, then save once.
+					Setting a recent date also affects "days since my last hot dog".
+				</p>
+				<button type="button" id="datesLoad" class="btn-alt">Load hot dogs</button>
+				<ul id="datesList" class="space-y-2"></ul>
+				<button type="button" id="datesSave" class="btn w-full hidden">Save dates</button>
+				<p id="datesStatus" class="text-sm text-gray-300"></p>
 			</div>
 		</section>
 
@@ -213,6 +244,22 @@ import '../styles/global.css';
 				if (marker) marker.setLatLng([lat, lng]);
 				else marker = L.marker([lat, lng], { icon: L.divIcon({ html: '🌭', className: 'text-2xl', iconSize: [28, 28] }) }).addTo(map);
 				map.setView([lat, lng], zoom ?? Math.max(map.getZoom(), 13));
+				lookupCountry(lat, lng);
+			}
+
+			// Fill in the country from the location (OpenStreetMap reverse geocoding). Editable afterwards.
+			let countryLookup = 0;
+			async function lookupCountry(lat, lng) {
+				const id = ++countryLookup;
+				try {
+					const res = await fetch(
+						`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=en&lat=${lat}&lon=${lng}`,
+					);
+					const country = (await res.json())?.address?.country;
+					if (country && id === countryLookup) $('country').value = country;
+				} catch {
+					/* leave the field for manual entry */
+				}
 			}
 
 			map.on('click', (e) => setLocation(e.latlng.lat, e.latlng.lng, map.getZoom()));
@@ -311,11 +358,14 @@ import '../styles/global.css';
 					`\t{\n` +
 					`\t\tfile: ${jsString(entry.file)},\n` +
 					`\t\ttitle: ${jsString(entry.title)},\n` +
+					(entry.country ? `\t\tcountry: ${jsString(entry.country)},\n` : '') +
+					// Always written (as '' if unknown) so it's easy to fill in later.
+					`\t\tdate: ${jsString(entry.date || '')},\n` +
 					`\t\tdescription: ${jsString(entry.description)},\n` +
+					(entry.boughtBy ? `\t\tboughtBy: ${jsString(entry.boughtBy)},\n` : '') +
 					`\t\twidth: ${entry.width}, height: ${entry.height},\n` +
 					`\t\tlat: ${entry.lat}, lng: ${entry.lng},\n` +
 					(entry.rating ? `\t\trating: ${entry.rating},\n` : '') +
-					`\t\tdate: ${jsString(entry.date)}\n` +
 					`\t},\n`;
 				// Keep the "Where Next?" placeholder as the last item.
 				const whereNext = source.search(/\t\{\s*\n\s*file: 'wherenext\.webp'/);
@@ -325,6 +375,10 @@ import '../styles/global.css';
 			}
 
 			const status = (msg) => ($('status').textContent = msg);
+
+			const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
+			$('eatenDate').value = today();
+			$('eatenDate').max = today();
 
 			// ---------- hot dogs bought counter ----------
 			const BOUGHT_PATH = 'src/data/hotdogsBought.js';
@@ -390,6 +444,100 @@ import '../styles/global.css';
 				}
 			}
 
+			// ---------- backfill dates ----------
+			// Each hot dog is one "\t{ ... \t}" block in hotdogImages.js; edit just its date line.
+			const BLOCK_RE = /\t\{\r?\n[\s\S]*?\r?\n\t\},?/g;
+			const blockFile = (block) => (block.match(/file: '((?:\\'|[^'])+)'/) || [])[1]?.replace(/\\'/g, "'");
+			const blockField = (block, key) => (block.match(new RegExp(`\\b${key}: '((?:\\\\'|[^'])*)'`)) || [])[1];
+
+			function setBlockDate(block, date, eol) {
+				if (/\n\t\tdate: '[^']*'/.test(block)) return block.replace(/(\n\t\tdate: )'[^']*'/, `$1'${date}'`);
+				// No date yet: add one as the last property (making sure the line before ends with a comma).
+				return block.replace(/(\S)([ \t]*)(\r?\n\t\},?)$/, (_, last, sp, close) =>
+					`${last}${last === ',' ? '' : ','}${sp}${eol}\t\tdate: '${date}'${close}`,
+				);
+			}
+
+			let datesFile = null; // { sha, source }
+			$('datesLoad').addEventListener('click', async () => {
+				$('datesStatus').textContent = 'Loading…';
+				try {
+					const file = await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}?ref=${BRANCH}`);
+					datesFile = { sha: file.sha, source: b64ToUtf8(file.content) };
+					const dogs = (datesFile.source.match(BLOCK_RE) || [])
+						.map((b) => ({ file: blockFile(b), title: blockField(b, 'title'), date: blockField(b, 'date') || '' }))
+						.filter((d) => d.file && d.file !== 'wherenext.webp')
+						.sort((a, b) => Number(!!a.date) - Number(!!b.date)); // undated first
+					$('datesList').replaceChildren(
+						...dogs.map((d) => {
+							const li = document.createElement('li');
+							li.className = 'flex items-center gap-2';
+							const img = document.createElement('img');
+							img.src = `/images/thumbs/sm/${encodeURIComponent(d.file)}`;
+							img.alt = '';
+							img.className = 'w-12 h-12 object-cover rounded shrink-0';
+							const name = document.createElement('span');
+							name.className = 'flex-1 min-w-0 text-sm truncate';
+							name.textContent = d.title || d.file;
+							const input = document.createElement('input');
+							input.type = 'month';
+							input.className = 'field !w-40 !p-2 text-sm';
+							input.max = today().slice(0, 7);
+							input.value = d.date.slice(0, 7);
+							input.dataset.file = d.file;
+							input.dataset.original = d.date;
+							li.append(img, name, input);
+							return li;
+						}),
+					);
+					$('datesSave').classList.remove('hidden');
+					$('datesStatus').textContent = `${dogs.filter((d) => !d.date).length} without a date.`;
+				} catch (e) {
+					$('datesStatus').textContent = `❌ ${e.message}`;
+				}
+			});
+
+			$('datesSave').addEventListener('click', async () => {
+				// Only months that actually changed; a full date stays full unless its month changed.
+				const changes = [...document.querySelectorAll('#datesList input')]
+					.filter((i) => /^\d{4}-\d{2}$/.test(i.value) && i.value !== i.dataset.original.slice(0, 7))
+					.map((i) => ({ file: i.dataset.file, date: i.value }));
+				if (!changes.length) return ($('datesStatus').textContent = 'Nothing changed.');
+				$('datesSave').disabled = true;
+				$('datesStatus').textContent = 'Saving…';
+				try {
+					// Re-read the latest file so we never overwrite an upload made meanwhile.
+					const file = await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}?ref=${BRANCH}`);
+					let source = b64ToUtf8(file.content);
+					const eol = source.includes('\r\n') ? '\r\n' : '\n';
+					const byFile = Object.fromEntries(changes.map((c) => [c.file, c.date]));
+					let applied = 0;
+					source = source.replace(BLOCK_RE, (block) => {
+						const f = blockFile(block);
+						if (!(f in byFile)) return block;
+						applied++;
+						return setBlockDate(block, byFile[f], eol);
+					});
+					await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}`, {
+						method: 'PUT',
+						body: JSON.stringify({
+							message: `Add dates for ${applied} hot dog${applied === 1 ? '' : 's'}`,
+							content: utf8ToB64(source),
+							sha: file.sha,
+							branch: BRANCH,
+						}),
+					});
+					document.querySelectorAll('#datesList input').forEach((i) => {
+						if (i.dataset.file in byFile) i.dataset.original = byFile[i.dataset.file];
+					});
+					$('datesStatus').textContent = `✅ Saved ${applied} date${applied === 1 ? '' : 's'}. The timeline updates in a minute or two.`;
+				} catch (e) {
+					$('datesStatus').textContent = `❌ ${e.message}`;
+				} finally {
+					$('datesSave').disabled = false;
+				}
+			});
+
 			document.querySelectorAll('#boughtBtns button').forEach((b) =>
 				b.addEventListener('click', () => changeCount(b.dataset.tier, Number(b.dataset.delta))),
 			);
@@ -443,10 +591,13 @@ import '../styles/global.css';
 
 					const newSource = addEntry(source, {
 						file: name, title, description,
+						boughtBy: $('boughtBy').value.trim(),
+						country: $('country').value.trim(),
 						width: full.w, height: full.h,
 						lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)),
 						rating,
-						date: new Date().toLocaleDateString('en-CA'), // local YYYY-MM-DD; resets the "days since" counter
+						// YYYY-MM-DD from the "Date eaten" field (defaults to today); blank = undated.
+						date: /^\d{4}-\d{2}-\d{2}$/.test($('eatenDate').value) ? $('eatenDate').value : '',
 					});
 
 					status('Uploading images…');
@@ -485,6 +636,9 @@ import '../styles/global.css';
 					$('photo').value = '';
 					$('title').value = '';
 					$('description').value = '';
+					$('boughtBy').value = '';
+					$('country').value = '';
+					$('eatenDate').value = today();
 					setRating(0);
 					$('preview').classList.add('hidden');
 					loadedImg = null;

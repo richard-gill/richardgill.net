@@ -41,7 +41,7 @@ const lastHotdogDate = hotdogImages
 		const el = document.getElementById('days-since');
 		if (el) {
 			const [y, m, d] = el.dataset.date.split('-').map(Number);
-			const last = new Date(y, m - 1, d);
+			const last = new Date(y, m - 1, d || 1); // month-only dates count from the 1st
 			const now = new Date();
 			const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 			const days = Math.max(0, Math.round((today - last) / 86400000));
@@ -76,23 +76,20 @@ const lastHotdogDate = hotdogImages
 					<h2 id="lightbox-title" class="text-2xl mb-2"></h2>
 					<p id="lightbox-rating" class="text-2xl text-yellow-400 mb-2 tracking-wider"></p>
 					<p id="lightbox-desc" class="text-lg text-gray-400 leading-relaxed"></p>
+					<p id="lightbox-bought" class="text-red-300 mt-2"></p>
 				</div>
 			</div>
 			<div class="absolute bottom-4 left-1/2 -translate-x-1/2 text-gray-600 text-sm" id="lightbox-counter"></div>
 		</div>
 	</main>
 
-	<div class="text-center">
-		<a href="/map" class="inline-block mt-3 text-red-400 no-underline text-sm hover:underline">
-			🗺️ View Interactive Map
-		</a>
-		<a href="/hotornot" class="inline-block mt-3 ml-4 text-red-400 no-underline text-sm hover:underline">
-			🔥 Hot or Not Dog
-		</a>
-		<a href="/dailywiener" class="inline-block mt-3 ml-4 text-red-400 no-underline text-sm hover:underline">
-			📰 The Daily Wiener
-		</a>
-	</div>
+	<nav class="flex flex-wrap justify-center gap-x-5 gap-y-2 mt-3 text-sm" aria-label="More from the World Tour">
+		<a href="/map" class="text-red-400 no-underline hover:underline">🗺️ View Interactive Map</a>
+		<a href="/hotornot" class="text-red-400 no-underline hover:underline">🔥 Hot or Not Dog</a>
+		<a href="/dailywiener" class="text-red-400 no-underline hover:underline">📰 The Daily Wiener</a>
+		<a href="/stats" class="text-red-400 no-underline hover:underline">📊 Stats</a>
+		<a href="/timeline" class="text-red-400 no-underline hover:underline">🗓️ Timeline</a>
+	</nav>
 
 	<script define:vars={{ images: hotdogImages }}>
 		const hotdogImages = images;
@@ -104,6 +101,7 @@ const lastHotdogDate = hotdogImages
 		const lightboxTitle = document.getElementById('lightbox-title');
 		const lightboxDesc = document.getElementById('lightbox-desc');
 		const lightboxRating = document.getElementById('lightbox-rating');
+		const lightboxBought = document.getElementById('lightbox-bought');
 		const lightboxCounter = document.getElementById('lightbox-counter');
 		const lightboxClose = document.getElementById('lightbox-close');
 		const lightboxPrev = document.getElementById('lightbox-prev');
@@ -151,7 +149,8 @@ const lastHotdogDate = hotdogImages
 			overlay.innerHTML =
 				`<h3>${esc(img.title)}</h3>` +
 				(starCount(img.rating) ? `<p class="text-yellow-400" aria-label="${starCount(img.rating)} out of 5 stars">${stars(img.rating)}</p>` : '') +
-				`<p>${esc(img.description)}</p>`;
+				`<p>${esc(img.description)}</p>` +
+				(img.boughtBy ? `<p class="text-red-300">🌭 Bought by ${esc(img.boughtBy)}</p>` : '');
 
 			item.appendChild(image);
 			item.appendChild(overlay);
@@ -180,6 +179,7 @@ const lastHotdogDate = hotdogImages
 			lightboxImg.alt = img.title;
 			lightboxTitle.textContent = img.title;
 			lightboxDesc.textContent = img.description;
+			lightboxBought.textContent = img.boughtBy ? `🌭 Bought by ${img.boughtBy}. Thank you!` : '';
 			lightboxRating.textContent = stars(img.rating);
 			lightboxRating.setAttribute('aria-label', img.rating ? `${img.rating} out of 5 stars` : '');
 			lightboxCounter.textContent = `${currentIndex + 1} / ${hotdogImages.length}`;

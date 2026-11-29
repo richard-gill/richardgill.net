@@ -7,9 +7,14 @@ interface Props {
 	description?: string;
 	/** Show the small Hot Dog World Tour logo (linking home) at the top of the page. */
 	logo?: boolean;
+	/** Share-preview image (path from site root). Defaults to the generated /share.jpg. */
+	shareImage?: string;
 }
 
-const { title, description = 'Richard Gill\'s Hot Dog World Tour', logo = true } = Astro.props;
+const { title, description = 'Richard Gill\'s Hot Dog World Tour', logo = true, shareImage = '/share.jpg' } = Astro.props;
+// Absolute URLs for share previews (WhatsApp, Facebook, X, iMessage, Slack…).
+const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+const shareImageUrl = new URL(shareImage, Astro.site).toString();
 const year = new Date().getFullYear();
 
 // PayPal.Me "Buy me a hot dog" tiers. The amount (with GBP currency) is appended to pre-fill the payment.
@@ -31,6 +36,23 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 		<meta name="description" content={description} />
 		<title>{title}</title>
 		<meta http-equiv="content-language" content="en-GB" />
+		<link rel="canonical" href={pageUrl} />
+
+		<!-- Share previews -->
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Richard Gill's Hot Dog World Tour" />
+		<meta property="og:locale" content="en_GB" />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={pageUrl} />
+		<meta property="og:image" content={shareImageUrl} />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content="Richard Gill's Hot Dog World Tour" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:title" content={title} />
+		<meta name="twitter:description" content={description} />
+		<meta name="twitter:image" content={shareImageUrl} />
 
 		<link rel="shortcut icon" href="/favicon.ico" />
 		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

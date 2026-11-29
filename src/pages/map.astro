@@ -166,6 +166,29 @@ const locationsJson = JSON.stringify(locations);
 			line-height: 1.5;
 		}
 
+		:global(.hotdog-cluster) {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			border-radius: 50%;
+			background: rgba(255, 68, 68, 0.9);
+			border: 3px solid #fff;
+			box-shadow: 0 0 0 4px rgba(255, 68, 68, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5);
+			color: #fff;
+			font-weight: 800;
+			font-size: 0.95rem;
+			transition: transform 0.15s ease;
+		}
+
+		:global(.hotdog-cluster:hover) {
+			transform: scale(1.1);
+		}
+
+		:global(.bought) {
+			color: #fca5a5 !important;
+			margin-top: 0.35rem;
+		}
+
 		:global(.stars) {
 			color: #facc15;
 			font-size: 1rem;
@@ -247,8 +270,10 @@ const locationsJson = JSON.stringify(locations);
 	</div>
 
 	<script>
-		import L from 'leaflet';
+		import L from '../scripts/leaflet-global.js'; // must come before the cluster plugin
+		import 'leaflet.markercluster';
 		import 'leaflet/dist/leaflet.css';
+		import 'leaflet.markercluster/dist/MarkerCluster.css';
 
 		const locationsData = JSON.parse(document.getElementById('map-data').textContent);
 
@@ -278,6 +303,23 @@ const locationsJson = JSON.stringify(locations);
 
 		const markers = [];
 
+		// Group nearby pins into a numbered bubble when zoomed out (e.g. Chester / Runcorn / Liverpool).
+		const cluster = L.markerClusterGroup({
+			showCoverageOnHover: false,
+			maxClusterRadius: 45,
+			spiderfyOnMaxZoom: true, // pins at the same spot (e.g. Porth Aigo I & II) fan out
+			iconCreateFunction: (c) => {
+				const n = c.getChildCount();
+				const size = n < 5 ? 38 : n < 15 ? 46 : 54;
+				return L.divIcon({
+					html: `<span>${n}</span>`,
+					className: 'hotdog-cluster',
+					iconSize: [size, size],
+				});
+			},
+		});
+		map.addLayer(cluster);
+
 		// Text from the data file is inserted as HTML below, so escape it first.
 		const esc = (s) =>
 			String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -291,11 +333,13 @@ const locationsJson = JSON.stringify(locations);
 			const marker = L.marker([loc.lat, loc.lng], {
 				icon: createPinIcon(),
 				title: loc.title,
-			}).addTo(map);
+			});
+			cluster.addLayer(marker);
 
 			const src = `/images/${encodeURIComponent(loc.file)}`;
 			const title = esc(loc.title);
 			const description = esc(loc.description);
+			const bought = loc.boughtBy ? `<p class="bought">🌭 Bought by ${esc(loc.boughtBy)}</p>` : '';
 
 			const tooltipHtml =
 				`<div class="tooltip-content">` +
@@ -303,6 +347,7 @@ const locationsJson = JSON.stringify(locations);
 				`<h3>${title}</h3>` +
 				starsHtml(loc.rating) +
 				`<p>${description}</p>` +
+				bought +
 				`</div>`;
 
 			marker.bindTooltip(tooltipHtml, {
@@ -318,6 +363,7 @@ const locationsJson = JSON.stringify(locations);
 				`<h3>${title}</h3>` +
 				starsHtml(loc.rating) +
 				`<p>${description}</p>` +
+				bought +
 				`</div>`;
 
 			marker.bindPopup(popupHtml, { maxWidth: 320, minWidth: 200 });
@@ -342,8 +388,11 @@ const locationsJson = JSON.stringify(locations);
 			const loc = locationsData[index];
 			document.getElementById('marker-label').textContent = `${index + 1} / ${markers.length}`;
 			map.once('moveend', () => {
-				markers[index].openPopup();
-				map.panBy([0, -220]);
+				// The pin may still be inside a cluster at this zoom: expand it first, then open.
+				cluster.zoomToShowLayer(markers[index], () => {
+					markers[index].openPopup();
+					map.panBy([0, -220]);
+				});
 			});
 			map.flyTo([loc.lat, loc.lng], 8);
 		}
