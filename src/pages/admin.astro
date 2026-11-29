@@ -81,6 +81,7 @@ import '../styles/global.css';
 			<label class="block">
 				<span class="text-sm text-gray-300">Date eaten</span>
 				<input id="eatenDate" type="date" class="field mt-1" />
+				<span id="dateMsg" class="block text-xs text-gray-400 mt-1"></span>
 				<span class="block text-xs text-gray-500 mt-1">
 					Adding an older hot dog? Change this to when you ate it, or clear it if you can't remember.
 					Only the newest date counts for "days since my last hot dog".
@@ -303,6 +304,22 @@ import '../styles/global.css';
 					}
 				} catch {
 					$('locMsg').textContent = 'No GPS in photo, use your location or tap the map';
+				}
+
+				// Date eaten: use the date the photo was taken, if the camera recorded one.
+				try {
+					const meta = await exifr.parse(file, { pick: ['DateTimeOriginal', 'CreateDate'] });
+					const taken = meta?.DateTimeOriginal || meta?.CreateDate;
+					if (taken instanceof Date && !isNaN(taken) && taken <= new Date()) {
+						$('eatenDate').value = taken.toLocaleDateString('en-CA'); // YYYY-MM-DD
+						$('dateMsg').textContent = `Date read from photo: ${taken.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+					} else {
+						$('eatenDate').value = today();
+						$('dateMsg').textContent = 'No date in photo, so using today. Change it if you ate it earlier.';
+					}
+				} catch {
+					$('eatenDate').value = today();
+					$('dateMsg').textContent = 'No date in photo, so using today. Change it if you ate it earlier.';
 				}
 			});
 
@@ -639,6 +656,7 @@ import '../styles/global.css';
 					$('boughtBy').value = '';
 					$('country').value = '';
 					$('eatenDate').value = today();
+					$('dateMsg').textContent = '';
 					setRating(0);
 					$('preview').classList.add('hidden');
 					loadedImg = null;
