@@ -58,12 +58,12 @@ export const hotdogImages = [
 		lat: 45.9245, lng: 6.8706
 	},
 	{
-		file: 'chamonixJack.webp',
+		file: 'coolCatsChamonix.webp',
 		title: 'Chamonix Jack',
 		country: 'France',
 		date: '2024-02-10',
 		description: 'Jack joins the World Tour: sharing a hot dog in Chamonix.',
-		width: 1920, height: 2560,
+		width: 1200, height: 1600,
 		lat: 45.9245, lng: 6.8706
 	},
 	{
@@ -368,12 +368,12 @@ export const hotdogImages = [
 		rating: 2,
 	},
 	{
-		file: 'coolCatsChamonix.webp',
+		file: 'chamonixJack.webp',
 		title: 'Cool Cats Chamonix',
 		country: 'France',
 		date: '2025',
 		description: 'Jack\'s back again Cool Cats in Chamonix.',
-		width: 1200, height: 1600,
+		width: 1920, height: 2560,
 		lat: 45.9245, lng: 6.8706,
 		rating: 3,
 	},
