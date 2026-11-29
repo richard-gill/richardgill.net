@@ -25,7 +25,7 @@ export const hotdogImages = [
 		file: 'anglesey.webp',
 		title: 'Anglesey',
 		country: 'United Kingdom',
-		date: '',
+		date: '2017-07-07',
 		description: 'Sea air and a hot dog on the beautiful Isle of Anglesey.',
 		width: 960, height: 720,
 		lat: 53.2537, lng: -4.3168
@@ -34,7 +34,7 @@ export const hotdogImages = [
 		file: 'Barca.webp',
 		title: 'Barcelona',
 		country: 'Spain',
-		date: '',
+		date: '2019-03-24',
 		description: 'Tapas can wait: a classic hot dog in the heart of Barcelona.',
 		width: 1200, height: 1600,
 		lat: 41.3874, lng: 2.1686
@@ -196,7 +196,7 @@ export const hotdogImages = [
 		file: 'Mayrhofen.webp',
 		title: 'Mayrhofen',
 		country: 'Austria',
-		date: '',
+		date: '2020-01-20',
 		description: 'An Austrian hot dog in Mayrhofen, deep in the Zillertal valley.',
 		width: 1940, height: 2592,
 		lat: 47.1590, lng: 11.8614
@@ -214,7 +214,7 @@ export const hotdogImages = [
 		file: 'Morzine.webp',
 		title: 'Morzine',
 		country: 'France',
-		date: '',
+		date: '2018-03-05',
 		description: 'Après-ski perfection in Morzine, in the Portes du Soleil.',
 		width: 540, height: 960,
 		lat: 46.1797, lng: 6.7094
@@ -232,7 +232,7 @@ export const hotdogImages = [
 		file: 'ramp1.webp',
 		title: 'Ramp 1',
 		country: 'United Kingdom',
-		date: '',
+		date: '2023-02-05',
 		description: 'Good times and good dogs at Ramp 1.',
 		width: 5760, height: 2592,
 		lat: 53.3900, lng: -2.5950
@@ -241,7 +241,7 @@ export const hotdogImages = [
 		file: 'runcornAsdaHotdog.webp',
 		title: 'Runcorn Asda',
 		country: 'United Kingdom',
-		date: '',
+		date: '2023-07-30',
 		description: 'The Lego hot dog at Runcorn Asda.',
 		width: 1920, height: 2560,
 		lat: 53.3380, lng: -2.7290
@@ -269,7 +269,7 @@ export const hotdogImages = [
 		title: 'Tenerife',
 		country: 'Spain',
 		date: '2024-06-16',
-		description: 'A sun-soaked hot dog by the pool in Tenerife.',
+		description: 'A sun-soaked hot dog by the pool in Siam Park.',
 		width: 3072, height: 4096,
 		lat: 28.2916, lng: -16.6291
 	},
@@ -277,7 +277,7 @@ export const hotdogImages = [
 		file: 'Tignes.webp',
 		title: 'Tignes',
 		country: 'France',
-		date: '',
+		date: '2017-03-08',
 		description: 'Slope-side fuel in Tignes, high in the French Alps.',
 		width: 768, height: 1024,
 		lat: 45.4685, lng: 6.9054
@@ -313,7 +313,7 @@ export const hotdogImages = [
 		file: 'porthAigo2.webp',
 		title: 'Porth Aigo II',
 		country: 'United Kingdom',
-		date: '2025-08-27',
+		date: '2026-08-27',
 		description: 'Back on the Llŷn Peninsula. Some spots are worth a second visit.',
 		width: 2592, height: 1952,
 		lat: 52.8510, lng: -4.7236
