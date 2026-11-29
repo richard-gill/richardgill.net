@@ -61,7 +61,7 @@ export const hotdogImages = [
 		file: 'chamonixJack.webp',
 		title: 'Chamonix Jack',
 		country: 'France',
-		date: '2014-02-10',
+		date: '2024-02-10',
 		description: 'Jack joins the World Tour: sharing a hot dog in Chamonix.',
 		width: 1920, height: 2560,
 		lat: 45.9245, lng: 6.8706
@@ -142,7 +142,7 @@ export const hotdogImages = [
 		file: 'Iceland.webp',
 		title: 'Iceland',
 		country: 'Iceland',
-		date: '2015-09-15',
+		date: '2015-02-05',
 		description: 'Iceland\'s famous pylsur, often called the best hot dog in the world.',
 		width: 960, height: 720,
 		lat: 64.1466, lng: -21.9426
