@@ -41,7 +41,7 @@ const lastHotdogDate = hotdogImages
 		const el = document.getElementById('days-since');
 		if (el) {
 			const [y, m, d] = el.dataset.date.split('-').map(Number);
-			const last = new Date(y, m - 1, d || 1); // month-only dates count from the 1st
+			const last = new Date(y, (m || 1) - 1, d || 1); // month-only or year-only dates count from the 1st
 			const now = new Date();
 			const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 			const days = Math.max(0, Math.round((today - last) / 86400000));

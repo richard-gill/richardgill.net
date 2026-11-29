@@ -2,8 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogImages } from '../data/hotdogImages.js';
 
-// Dates are 'YYYY-MM-DD' (uploads) or 'YYYY-MM' (backfilled from memory).
-const DATE_RE = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+// Dates are 'YYYY-MM-DD', 'YYYY-MM' or just 'YYYY' (backfilled from memory).
+const DATE_RE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 const dogs = hotdogImages.filter((h) => h.file !== 'wherenext.webp');
 const dated = dogs.filter((h) => DATE_RE.test(h.date || '')).sort((a, b) => b.date.localeCompare(a.date));
 const undated = dogs.filter((h) => !DATE_RE.test(h.date || ''));
@@ -11,6 +11,7 @@ const undated = dogs.filter((h) => !DATE_RE.test(h.date || ''));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const fmtDate = (date) => {
 	const [, y, m, d] = date.match(DATE_RE);
+	if (!m) return y;
 	return `${d ? Number(d) + ' ' : ''}${MONTHS[Number(m) - 1]} ${y}`;
 };
 

@@ -1,5 +1,6 @@
 // Every hot dog on the World Tour.
-// date: when you ate it, 'YYYY-MM-DD' (e.g. '2019-07-14') or just 'YYYY-MM' (e.g. '2019-07').
+// date: when you ate it, year first: 'YYYY-MM-DD' (e.g. '2019-07-14' for 14 July 2019),
+//       'YYYY-MM' (e.g. '2019-07') or just 'YYYY' (e.g. '2019'). Not '14/07/2019'.
 //       Leave it as '' if you can't remember; it shows under "Date unknown" on the timeline.
 export const hotdogImages = [
 	{
@@ -15,7 +16,7 @@ export const hotdogImages = [
 		file: 'anfield.webp',
 		title: 'Anfield',
 		country: 'United Kingdom',
-		date: '',
+		date: '2024-10-13',
 		description: 'A matchday hot dog at Anfield, home of Liverpool FC.',
 		width: 1920, height: 2560,
 		lat: 53.4308, lng: -2.9608
@@ -42,7 +43,7 @@ export const hotdogImages = [
 		file: 'Berlin.webp',
 		title: 'Berlin',
 		country: 'Germany',
-		date: '06/05/2016',
+		date: '2016-05-06',
 		description: 'Berlin\'s legendary currywurst, the street food the city runs on.',
 		width: 960, height: 960,
 		lat: 52.5200, lng: 13.4050
@@ -51,7 +52,7 @@ export const hotdogImages = [
 		file: 'chamionx.webp',
 		title: 'Chamonix',
 		country: 'France',
-		date: '',
+		date: '2024-02-10',
 		description: 'A mountain hot dog in the shadow of Mont Blanc.',
 		width: 1200, height: 1600,
 		lat: 45.9245, lng: 6.8706
@@ -60,7 +61,7 @@ export const hotdogImages = [
 		file: 'chamonixJack.webp',
 		title: 'Chamonix Jack',
 		country: 'France',
-		date: '2014',
+		date: '2014-02-10',
 		description: 'Jack joins the World Tour: sharing a hot dog in Chamonix.',
 		width: 1920, height: 2560,
 		lat: 45.9245, lng: 6.8706
@@ -69,7 +70,7 @@ export const hotdogImages = [
 		file: 'chesterRaces.webp',
 		title: 'Chester Races',
 		country: 'United Kingdom',
-		date: '16/07/2023',
+		date: '2023-07-16',
 		description: 'A raceday hot dog at Chester Racecourse, England\'s oldest racecourse still in use.',
 		width: 3072, height: 4096,
 		lat: 53.1875, lng: -2.8937
@@ -96,7 +97,7 @@ export const hotdogImages = [
 		file: 'costco.webp',
 		title: 'Costco',
 		country: 'United Kingdom',
-		date: '27/07/20247',
+		date: '2024-07-27',
 		description: 'The legendary £1.50 Costco hot dog, still the best value going.',
 		width: 3904, height: 5184,
 		lat: 53.3340, lng: -2.7700
@@ -105,7 +106,7 @@ export const hotdogImages = [
 		file: 'disneylandParis.webp',
 		title: 'Disneyland Paris',
 		country: 'France',
-		date: '02/032023',
+		date: '2023-03-02',
 		description: 'The happiest hot dog on Earth, with the castle as a backdrop.',
 		width: 1536, height: 2048,
 		lat: 48.8674, lng: 2.7836
@@ -114,7 +115,7 @@ export const hotdogImages = [
 		file: 'dublin.webp',
 		title: 'Dublin',
 		country: 'Ireland',
-		date: '03/05/2024',
+		date: '2024-05-03',
 		description: 'A hot dog outside the Temple Bar in Dublin.',
 		width: 3072, height: 4096,
 		lat: 53.3498, lng: -6.2603
@@ -123,7 +124,7 @@ export const hotdogImages = [
 		file: 'etihad.webp',
 		title: 'Etihad Stadium',
 		country: 'United Kingdom',
-		date: '24/08/2024',
+		date: '2024-08-24',
 		description: 'Matchday at the Etihad: a hot dog at Manchester City\'s ground.',
 		width: 3072, height: 4096,
 		lat: 53.4831, lng: -2.2004
@@ -141,7 +142,7 @@ export const hotdogImages = [
 		file: 'Iceland.webp',
 		title: 'Iceland',
 		country: 'Iceland',
-		date: '15/09/2015',
+		date: '2015-09-15',
 		description: 'Iceland\'s famous pylsur, often called the best hot dog in the world.',
 		width: 960, height: 720,
 		lat: 64.1466, lng: -21.9426
@@ -150,7 +151,7 @@ export const hotdogImages = [
 		file: 'krakow.webp',
 		title: 'Krakow',
 		country: 'Poland',
-		date: '02/03/2026',
+		date: '2026-03-05',
 		description: 'A Polish street hot dog in Kraków.',
 		width: 3072, height: 4096,
 		lat: 50.0647, lng: 19.9450
@@ -159,7 +160,7 @@ export const hotdogImages = [
 		file: 'lasVegas.webp',
 		title: 'Las Vegas',
 		country: 'United States',
-		date: '12/09/2016',
+		date: '2016-09-12',
 		description: 'High-roller dining on the Las Vegas Strip.',
 		width: 288, height: 512,
 		lat: 36.1699, lng: -115.1398
@@ -177,7 +178,7 @@ export const hotdogImages = [
 		file: 'Les Arcs.webp',
 		title: 'Les Arcs',
 		country: 'France',
-		date: '',
+		date: '2016-01-17',
 		description: 'Après-ski fuel after a day on the slopes at Les Arcs.',
 		width: 1152, height: 864,
 		lat: 45.5733, lng: 6.8281
@@ -186,7 +187,7 @@ export const hotdogImages = [
 		file: 'liverpoolBombedOutChurch.webp',
 		title: 'Liverpool Bombed Out Church',
 		country: 'United Kingdom',
-		date: '23/04/2023',
+		date: '2023-04-23',
 		description: 'A hot dog at the beer festival in Liverpool\'s iconic Bombed Out Church.',
 		width: 1600, height: 900,
 		lat: 53.4055, lng: -2.9690
@@ -204,7 +205,7 @@ export const hotdogImages = [
 		file: 'Milan.webp',
 		title: 'Milan',
 		country: 'Italy',
-		date: '2015',
+		date: '2015-08-28',
 		description: 'Fashion capital, frankfurter fan: a hot dog in Milan.',
 		width: 720, height: 960,
 		lat: 45.4642, lng: 9.1900
@@ -222,7 +223,7 @@ export const hotdogImages = [
 		file: 'porthAigo.webp',
 		title: 'Porth Aigo',
 		country: 'United Kingdom',
-		date: '31/05/2025',
+		date: '2025-05-31',
 		description: 'A coastal hot dog on the Llŷn Peninsula in North Wales.',
 		width: 5184, height: 3904,
 		lat: 52.8510, lng: -4.7236
@@ -267,7 +268,7 @@ export const hotdogImages = [
 		file: 'tenerife.webp',
 		title: 'Tenerife',
 		country: 'Spain',
-		date: '16/06/2024',
+		date: '2024-06-16',
 		description: 'A sun-soaked hot dog by the pool in Tenerife.',
 		width: 3072, height: 4096,
 		lat: 28.2916, lng: -16.6291
@@ -294,7 +295,7 @@ export const hotdogImages = [
 		file: 'altonTowers.webp',
 		title: 'Alton Towers',
 		country: 'United Kingdom',
-		date: '07/05/2026',
+		date: '2026-05-07',
 		description: 'A disappointing theme park hot dog at Alton Towers. Stick to the rollercoasters.',
 		width: 2592, height: 1952,
 		lat: 52.9904, lng: -1.8910
@@ -303,7 +304,7 @@ export const hotdogImages = [
 		file: 'chesterMarket.webp',
 		title: 'Chester Market',
 		country: 'United Kingdom',
-		date: '05/04/2026',
+		date: '2026-04-05',
 		description: 'A hot dog from Nice Bites at Chester Market.',
 		width: 1536, height: 2048,
 		lat: 53.1905, lng: -2.8917
@@ -312,7 +313,7 @@ export const hotdogImages = [
 		file: 'porthAigo2.webp',
 		title: 'Porth Aigo II',
 		country: 'United Kingdom',
-		date: '27/08/2025',
+		date: '2025-08-27',
 		description: 'Back on the Llŷn Peninsula. Some spots are worth a second visit.',
 		width: 2592, height: 1952,
 		lat: 52.8510, lng: -4.7236
@@ -360,7 +361,7 @@ export const hotdogImages = [
 		file: 'heraklionInternationalAirport.webp',
 		title: 'Heraklion International Airport',
 		country: 'Greece',
-		date: '14/05/2023',
+		date: '2023-05-14',
 		description: 'An airport hot dog to round off a great family holiday in Crete.',
 		width: 1200, height: 1600,
 		lat: 35.341, lng: 25.1818,
@@ -371,10 +372,10 @@ export const hotdogImages = [
 		title: 'Cool Cats Chamonix',
 		country: 'France',
 		date: '2025',
-		description: 'Jack\'s first Cool Cats hot dog in Chamonix.',
+		description: 'Jack\'s back again Cool Cats in Chamonix.',
 		width: 1200, height: 1600,
 		lat: 45.9245, lng: 6.8706,
-		rating: 2,
+		rating: 3,
 	},
 	{
 		file: 'bamburghVillage.webp',
@@ -400,7 +401,7 @@ export const hotdogImages = [
 		file: 'seftonParkFoodFestival.webp',
 		title: 'Sefton Park Food Festival',
 		country: 'United Kingdom',
-		date: '15/09/2015',
+		date: '2015-09-15',
 		description: 'A Piggie Smalls hot dog at the Sefton Park food festival in Liverpool.',
 		width: 1200, height: 1600,
 		lat: 53.3834, lng: -2.9359,
