@@ -417,6 +417,16 @@ export const hotdogImages = [
 		rating: 3,
 	},
 	{
+		file: 'lisbon.webp',
+		title: 'Lisbon',
+		country: 'Portugal',
+		date: '2016-04-10',
+		description: 'Timeout food hall in Lisbon',
+		width: 2048, height: 1158,
+		lat: 38.7069, lng: -9.1456,
+		rating: 4,
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
