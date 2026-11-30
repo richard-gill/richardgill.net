@@ -428,6 +428,16 @@ export const hotdogImages = [
 		rating: 4,
 	},
 	{
+		file: 'thgCyberMonday.webp',
+		title: 'THG Cyber Monday',
+		country: 'United Kingdom',
+		date: '2026-11-30',
+		description: 'Same hot dog different sale.',
+		width: 1538, height: 2048,
+		lat: 53.3589, lng: -2.2971,
+		rating: 3,
+	},
+	{
 		file: 'wherenext.webp',
 		title: 'Where Next?',
 		description: 'The journey continues — where will the next hot dog be?',
