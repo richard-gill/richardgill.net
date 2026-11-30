@@ -88,7 +88,7 @@ export const hotdogImages = [
 		file: 'Copenhagen.webp',
 		title: 'Copenhagen',
 		country: 'Denmark',
-		date: '',
+		date: '2018-03',
 		description: 'A Danish pølse from a Copenhagen hot dog stand, Denmark\'s original street food.',
 		width: 1200, height: 1600,
 		lat: 55.6761, lng: 12.5683
@@ -133,7 +133,7 @@ export const hotdogImages = [
 		file: 'hungary.webp',
 		title: 'Budapest',
 		country: 'Hungary',
-		date: '',
+		date: '2020-03-06',
 		description: 'A hot dog with a view over Budapest and the Danube.',
 		width: 1600, height: 1200,
 		lat: 47.4979, lng: 19.0402
