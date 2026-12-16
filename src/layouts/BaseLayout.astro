@@ -84,7 +84,7 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 					<a
 						href={link.href}
 						aria-current={isActive(link.href) ? 'page' : undefined}
-						class={`no-underline transition-colors ${isActive(link.href) ? 'text-red-400' : 'text-gray-500 hover:text-gray-200'}`}
+						class={`transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
 					>
 						{link.label}
 					</a>
