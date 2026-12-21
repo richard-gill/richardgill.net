@@ -37,7 +37,8 @@ const hotdogTiers = [
 	{ key: 'silver', name: 'Silver', price: '£7.50', amount: '7.50', topping: 'with onions', medal: '🥈', classes: 'border-gray-300 hover:bg-gray-300/15' },
 	{ key: 'gold', name: 'Gold', price: '£9', amount: '9', topping: 'with all the toppings', medal: '🥇', classes: 'border-yellow-400 hover:bg-yellow-400/15' },
 ];
-const boughtCount = (key: string) => Math.max(0, Math.floor(Number(hotdogsBought[key]) || 0));
+const colouringBookUrl = 'https://www.amazon.co.uk/dp/B0HX1FNFH2';
+const boughtCount =(key: string) => Math.max(0, Math.floor(Number(hotdogsBought[key]) || 0));
 const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 ---
 
@@ -105,7 +106,7 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 		<slot />
 
 		<footer class="text-center mt-8 pt-4 border-t border-gray-700">
-			<p class="text-lg font-semibold mb-1">🌭 Buy me a hot dog</p>
+			<p class="text-lg font-semibold mb-1">🌭 Buy me a hot dog or my colouring book</p>
 			<p class="text-sm text-gray-300 max-w-[26rem] mx-auto mb-1">
 				Buy me a hot dog and I'll credit you in the photo's description when I eat it! Add your name in the PayPal note.
 			</p>
@@ -139,6 +140,40 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 					</a>
 				))}
 			</div>
+			<p class="text-sm text-gray-400 mb-2">…or</p>
+			<a
+				href={colouringBookUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class="flex items-center gap-4 max-w-[26rem] mx-auto mb-4 p-3 rounded-xl border-2 border-red-400 text-white no-underline transition-colors hover:bg-red-400/15"
+			>
+				<img
+					src="/images/colouring-book.webp"
+					alt="Cover of The Very Busy Hot Dog World Tour colouring book"
+					width="160"
+					height="207"
+					loading="lazy"
+					class="w-20 h-auto shrink-0 rounded shadow-lg"
+				/>
+				<span class="text-left">
+					<span class="block font-bold">🖍️ Buy my colouring book</span>
+					<span class="block text-sm text-gray-300">The Very Busy Hot Dog World Tour</span>
+					<span class="block text-xs text-gray-400">40 fun travel pictures to colour · Ages 4–8 · on Amazon</span>
+				</span>
+			</a>
+			{nav && (
+				<nav class="flex flex-wrap justify-center gap-x-4 gap-y-2 max-w-[26rem] mx-auto mt-6 mb-4 pt-4 border-t border-gray-800 text-sm" aria-label="Footer">
+					{navLinks.map((link) => (
+						<a
+							href={link.href}
+							aria-current={isActive(link.href) ? 'page' : undefined}
+							class={`transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
+						>
+							{link.label}
+						</a>
+					))}
+				</nav>
+			)}
 			<p class="text-gray-400 text-sm leading-relaxed">
 				richardgill.net &copy; {year}
 			</p>
