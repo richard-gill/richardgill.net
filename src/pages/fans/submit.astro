@@ -1,0 +1,220 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const field =
+	'w-full bg-[#2a2a2a] border border-gray-600 rounded-lg px-3 py-2.5 text-white text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400';
+---
+
+<BaseLayout
+	title="Send your hot dog | The People's Hot Dogs"
+	description="Send Richard Gill your hot dog photo from anywhere in the world. Approved photos appear in The People's Hot Dogs gallery and fan map."
+>
+	<style>
+		#pick-map {
+			height: 260px;
+			border-radius: 8px;
+		}
+	</style>
+
+	<main class="max-w-xl mx-auto mb-8">
+		<header class="mb-6">
+			<p class="text-sm mb-2"><a href="/fans" class="text-red-400 hover:underline">‹ The People's Hot Dogs</a></p>
+			<h1 class="text-3xl font-black mb-2">📤 Send your hot dog</h1>
+			<p class="text-gray-300">
+				Eaten a hot dog somewhere good? Send a photo. I check every one before it goes up, so it may take a day or two to appear.
+			</p>
+		</header>
+
+		<form id="fan-form" class="space-y-5" novalidate>
+			<div>
+				<label for="photo" class="block font-semibold mb-1">Your hot dog photo <span class="text-red-400" aria-hidden="true">*</span></label>
+				<input id="photo" name="photo" type="file" accept="image/*" required class="block w-full text-sm text-gray-300 file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-red-500 file:text-white file:font-semibold hover:file:bg-red-600" aria-describedby="photo-help" />
+				<p id="photo-help" class="text-xs text-gray-400 mt-1">A JPEG, PNG or phone photo. It's resized before upload and its hidden details (like GPS) are removed.</p>
+				<img id="preview" alt="Preview of your photo" class="hidden mt-3 max-h-72 rounded-lg" />
+			</div>
+
+			<div>
+				<label for="name" class="block font-semibold mb-1">Your name <span class="text-red-400" aria-hidden="true">*</span></label>
+				<input id="name" name="name" required maxlength="40" autocomplete="given-name" class={field} placeholder="e.g. Sarah" aria-describedby="name-help" />
+				<p id="name-help" class="text-xs text-gray-400 mt-1">Shown with your photo. A first name or nickname is fine.</p>
+			</div>
+
+			<div>
+				<label for="place" class="block font-semibold mb-1">Where was it? <span class="text-red-400" aria-hidden="true">*</span></label>
+				<input id="place" name="place" required maxlength="80" class={field} placeholder="e.g. Gray's Papaya, New York" />
+			</div>
+
+			<div>
+				<span class="block font-semibold mb-1" id="pin-label">Pin it on the map <span class="text-gray-400 font-normal">(optional)</span></span>
+				<div id="pick-map" role="application" aria-labelledby="pin-label"></div>
+				<p class="text-xs text-gray-400 mt-1" id="pin-help">Tap the map where you ate it. If your photo has a location, we'll suggest it. Pins are rounded to about 1km.</p>
+				<button type="button" id="clear-pin" class="hidden text-sm text-red-400 underline mt-1">Remove pin</button>
+			</div>
+
+			<div>
+				<label for="country" class="block font-semibold mb-1">Country</label>
+				<input id="country" name="country" maxlength="60" class={field} placeholder="Filled in from your pin, or type it" />
+			</div>
+
+			<div>
+				<label for="caption" class="block font-semibold mb-1">Tell us about it <span class="text-gray-400 font-normal">(optional)</span></label>
+				<textarea id="caption" name="caption" rows="3" maxlength="280" class={field} placeholder="Toppings, verdict, the story behind it…"></textarea>
+			</div>
+
+			<!-- Spam trap: hidden from people, tempting to bots. -->
+			<div class="hidden" aria-hidden="true">
+				<label>Website <input name="website" tabindex="-1" autocomplete="off" /></label>
+			</div>
+
+			<label class="flex items-start gap-3">
+				<input id="consent" type="checkbox" required class="mt-1 w-5 h-5 accent-red-500 shrink-0" />
+				<span class="text-sm text-gray-200">
+					It's my photo, and I'm happy for it, my name and what I've written to appear on richardgill.net.
+					Anyone else in the photo is happy to be in it.
+				</span>
+			</label>
+
+			<button id="send" type="submit" class="w-full px-5 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 disabled:opacity-60 transition-colors">
+				Send my hot dog
+			</button>
+			<p id="form-status" class="text-sm" role="status" aria-live="polite"></p>
+		</form>
+
+		<section id="thanks" hidden class="text-center bg-[#242424] rounded-xl p-6">
+			<p class="text-5xl mb-2" aria-hidden="true">🌭</p>
+			<h2 class="text-2xl font-black mb-2">Thanks, it's on its way!</h2>
+			<p class="text-gray-300 mb-4">Your hot dog is waiting for approval. Once it's checked, it'll appear in the gallery and on the fan map.</p>
+			<div class="flex flex-wrap justify-center gap-3">
+				<a href="/fans" class="px-4 py-2 rounded-lg border-2 border-red-400 text-white no-underline hover:bg-red-400/15">See the gallery</a>
+				<button type="button" id="send-another" class="px-4 py-2 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-600">Send another</button>
+			</div>
+		</section>
+	</main>
+
+	<script>
+		import L from 'leaflet';
+		import 'leaflet/dist/leaflet.css';
+		import exifr from 'exifr';
+		import { preparePhoto, submitFanPhoto } from '../../scripts/fans.js';
+		import { trackEvent } from '../../scripts/analytics.js';
+
+		const $ = (id) => document.getElementById(id);
+		const form = $('fan-form') as HTMLFormElement;
+		const status = (msg, error = false) => {
+			$('form-status').textContent = msg;
+			$('form-status').className = `text-sm ${error ? 'text-red-300' : 'text-gray-300'}`;
+		};
+
+		// ---------- map pin ----------
+		const map = L.map('pick-map', { attributionControl: false, worldCopyJump: true }).setView([30, 0], 1);
+		L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2gnr_1_7843833bbae77bd1655245cf', { maxZoom: 19 }).addTo(map);
+		let pin = null;
+		let pinLatLng = null;
+		let lookup = 0;
+
+		async function lookupCountry(lat, lng) {
+			const id = ++lookup;
+			try {
+				const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=en&lat=${lat}&lon=${lng}`);
+				const country = (await res.json())?.address?.country;
+				if (country && id === lookup) ($('country') as HTMLInputElement).value = country;
+			} catch {
+				/* they can type it */
+			}
+		}
+
+		function setPin(lat, lng, zoom) {
+			pinLatLng = { lat, lng: ((((lng + 180) % 360) + 360) % 360) - 180 };
+			if (pin) pin.setLatLng([lat, lng]);
+			else pin = L.circleMarker([lat, lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#f44', fillOpacity: 1 }).addTo(map);
+			if (zoom) map.setView([lat, lng], zoom);
+			$('clear-pin').classList.remove('hidden');
+			$('pin-help').textContent = `Pinned at ${pinLatLng.lat.toFixed(2)}, ${pinLatLng.lng.toFixed(2)}. Tap again to move it.`;
+			lookupCountry(pinLatLng.lat, pinLatLng.lng);
+		}
+		map.on('click', (e) => setPin(e.latlng.lat, e.latlng.lng));
+		$('clear-pin').addEventListener('click', () => {
+			pin?.remove();
+			pin = null;
+			pinLatLng = null;
+			$('clear-pin').classList.add('hidden');
+			$('pin-help').textContent = 'Tap the map where you ate it.';
+		});
+
+		// ---------- photo ----------
+		let photo = null;
+		$('photo').addEventListener('change', async (e) => {
+			const file = (e.target as HTMLInputElement).files?.[0];
+			photo = null;
+			$('preview').classList.add('hidden');
+			if (!file) return;
+			status('Getting your photo ready…');
+			try {
+				photo = await preparePhoto(file);
+				const preview = $('preview') as HTMLImageElement;
+				preview.src = URL.createObjectURL(photo.blob);
+				preview.classList.remove('hidden');
+				status('');
+			} catch (err) {
+				status(err.message || "Couldn't read that photo. Try another one.", true);
+				return;
+			}
+			// Suggest a pin from the photo's own location (read here, never uploaded).
+			if (!pinLatLng) {
+				try {
+					const gps = await exifr.gps(file);
+					if (gps && Number.isFinite(gps.latitude)) setPin(gps.latitude, gps.longitude, 12);
+				} catch {
+					/* no location in the photo */
+				}
+			}
+		});
+
+		// ---------- send ----------
+		form.addEventListener('submit', async (e) => {
+			e.preventDefault();
+			const v = (id) => ($(id) as HTMLInputElement).value.trim();
+			if (!photo) return status('Pick a photo of your hot dog first.', true), $('photo').focus();
+			if (!v('name')) return status('Add your name.', true), $('name').focus();
+			if (!v('place')) return status('Say where you ate it.', true), $('place').focus();
+			if (!($('consent') as HTMLInputElement).checked) return status('Tick the box to say the photo can go on the site.', true), $('consent').focus();
+
+			const button = $('send') as HTMLButtonElement;
+			button.disabled = true;
+			status('Sending…');
+			try {
+				if (!(form.elements.namedItem('website') as HTMLInputElement).value) {
+					await submitFanPhoto({
+						photo,
+						name: v('name'),
+						place: v('place'),
+						country: v('country'),
+						caption: v('caption'),
+						lat: pinLatLng?.lat ?? null,
+						lng: pinLatLng?.lng ?? null,
+					});
+					trackEvent('fan_submission', { has_pin: Boolean(pinLatLng) });
+				}
+				form.hidden = true;
+				$('thanks').hidden = false;
+				$('thanks').scrollIntoView({ behavior: 'smooth', block: 'center' });
+			} catch (err) {
+				console.error(err);
+				status("Sorry, that didn't send. Please try again in a minute.", true);
+			} finally {
+				button.disabled = false;
+			}
+		});
+
+		$('send-another').addEventListener('click', () => {
+			form.reset();
+			photo = null;
+			$('preview').classList.add('hidden');
+			$('clear-pin').click();
+			status('');
+			$('thanks').hidden = true;
+			form.hidden = false;
+			$('photo').focus();
+		});
+	</script>
+</BaseLayout>

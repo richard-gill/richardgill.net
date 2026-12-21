@@ -41,8 +41,97 @@ export const isUK = (a) =>
 		(h) => /\.uk$/.test(h) || UK_DOMAINS.some((d) => h === d || h.endsWith(`.${d}`)),
 	);
 
-// Only stories actually about hot dogs (not a passing mention deep in the article).
-export const isAboutHotDogs = (a) => /\bhot[\s-]?dogs?\b|\bhotdogs?\b/i.test(`${a.title} ${a.summary}`);
+// ---------- relevance ----------
+// Each story gets a score; only stories that are really about hot dogs (as food) make the paper.
+const HOT_DOG_RE = /\bhot[\s-]?dogs?\b|\bhotdogs?\b/gi;
+// Hot dog chains and famous names count as hot dog stories even without the words.
+const BRAND_RE = /\b(wienerschnitzel|nathan'?s famous|nathan'?s hot|gray'?s papaya|portillo'?s|frankfurter|bratwurst|currywurst|corn ?dogs?|pylsur)\b/i;
+// Words that show the story is about food.
+const FOOD_RE =
+	/\b(menu|restaurants?|cafe|café|diner|stands?|vendors?|carts?|kiosk|food|foods|eats?|ate|eating|chefs?|recipes?|cook(?:ing|ed)?|grill(?:ed|ing)?|buns?|mustard|ketchup|relish|chil[ie]|sauerkraut|onions|toppings?|sausages?|frank(?:s|furters?)?|wieners?|footlong|contest|eating contest|costco|ikea|ballpark|stadium|festival|sonoran|chicago[- ]style|taste[sd]?|tasty|ranked|brands?|grocery|served|serves|serving|deal|price|cheap|combo|snacks?|lunch|dinner|barbecue|bbq|butcher|deli)\b|[$£€]\s?\d/gi;
+// Probably not about eating one.
+const PET_RE = /\b(dachshunds?|pupp(?:y|ies)|pups?|pets?|wiener dogs?|dog beds?|mugs?|toy)\b/i;
+const GRIM_RE = /\b(killed|killing|murder(?:ed)?|stabb(?:ed|ing)|shooting|shot dead|fatal(?:ly)?|dies|died|death|assault(?:ed)?|charged with|manslaughter)\b/i;
+// Games, films and TV that just have "hot dog" in the name.
+const GAME_RE = /\b(vr|ps[45]|xbox|nintendo|steam|trophies|trophy|video ?game|gameplay|shooter|card game|cards)\b/i;
+const SCREEN_RE = /\b(casting|movie|film|series|episode|comic|sitcom|trailer)\b/i;
+const ROUNDUP_RE = /\b(round-?up|newsletter|what'?s on|live updates?|briefing|morning report)\b/i;
+
+const count = (re, text) => (text.match(re) || []).length;
+
+/**
+ * How much a story is about hot dogs. 7 or more makes the paper: "hot dog" in the headline
+ * gets a story in unless something says it's about pets, games, TV, crime or a roundup.
+ * Food words push it up the rankings (and towards the front page).
+ */
+export function relevanceScore(a) {
+	const title = a.title || '';
+	const text = `${title} ${a.summary || ''}`;
+	let score = 0;
+	const inTitle = count(HOT_DOG_RE, title);
+	if (inTitle) score += 7;
+	else if (BRAND_RE.test(title)) score += 6;
+	else score += Math.min(2, count(HOT_DOG_RE, a.summary || '')); // a passing mention in the summary
+	if (count(HOT_DOG_RE, text) >= 2) score += 1;
+	score += Math.min(3, new Set((text.match(FOOD_RE) || []).map((w) => w.toLowerCase())).size);
+	if (PET_RE.test(text)) score -= 4;
+	if (GAME_RE.test(title)) score -= 5;
+	if (SCREEN_RE.test(title)) score -= 4;
+	if (GRIM_RE.test(text)) score -= 5;
+	if (ROUNDUP_RE.test(title)) score -= 3;
+	if (title.split(/\s+/).length < 4) score -= 10; // "US News" and other non-headlines
+	return score;
+}
+export const RELEVANCE_THRESHOLD = 7;
+export const isAboutHotDogs = (a) => relevanceScore(a) >= RELEVANCE_THRESHOLD;
+
+// ---------- duplicate detection ----------
+// The same story often arrives from several searches and outlets with different headlines.
+const STOPWORDS = new Set(
+	'a an and are as at be but by for from has have how in is it its of on or that the their this to was were what when where which who why will with you your i we our they he she his her them after over into than then just about more most new says said video watch photos hot dog dogs hotdog hotdogs'.split(' '),
+);
+const stem = (w) => (w.length > 4 ? w.replace(/(ing|ed|es|s)$/, '') : w);
+export const titleTokens = (title) =>
+	new Set(
+		title
+			.toLowerCase()
+			.normalize('NFKD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.replace(/[£$€](\d+)\.(\d+)/g, '$1$2') // "£21.50" -> "2150"
+			.replace(/['’]/g, '')
+			.split(/[^a-z0-9]+/)
+			.filter((w) => w && !STOPWORDS.has(w))
+			.map(stem),
+	);
+
+/** True when two headlines are very likely the same story. */
+export function sameStory(a, b) {
+	if (a.date && b.date && Math.abs(new Date(a.date) - new Date(b.date)) > 7 * 864e5) return false;
+	const ta = titleTokens(a.title);
+	const tb = titleTokens(b.title);
+	if (!ta.size || !tb.size) return false;
+	let shared = 0;
+	for (const t of ta) if (tb.has(t)) shared++;
+	const jaccard = shared / (ta.size + tb.size - shared);
+	const containment = shared / Math.min(ta.size, tb.size);
+	return jaccard >= 0.5 || (shared >= 4 && containment >= 0.5);
+}
+
+// Links that differ only by tracking or AMP are the same article.
+export function canonicalUrl(link) {
+	try {
+		const u = new URL(link);
+		u.hash = '';
+		for (const k of [...u.searchParams.keys()]) {
+			if (/^(utm_|fbclid|gclid|ocid|cvid|ei|mc_|cmpid|ito|src|ref)/i.test(k)) u.searchParams.delete(k);
+		}
+		u.hostname = u.hostname.replace(/^(www|m|amp)\./, '');
+		u.pathname = u.pathname.replace(/\/amp\/?$/, '').replace(/\/+$/, '');
+		return `${u.hostname}${u.pathname}${u.search}`.toLowerCase();
+	} catch {
+		return link;
+	}
+}
 const UA = 'Mozilla/5.0 (compatible; HotDogNewsBot/1.0; +https://richardgill.net/dailywiener)';
 
 const decodeEntities = (s) =>
@@ -77,13 +166,13 @@ function unwrapLink(link) {
 }
 
 // Bing thumbnails: force https and ask for a 16:9 crop at a sensible size.
-function sizeBingImage(src) {
+export function sizeBingImage(src, w = 480, h = 270) {
 	if (!src) return '';
 	try {
 		const u = new URL(src.replace(/^http:/, 'https:'));
 		if (u.hostname.endsWith('bing.com')) {
-			u.searchParams.set('w', '480');
-			u.searchParams.set('h', '270');
+			u.searchParams.set('w', String(w));
+			u.searchParams.set('h', String(h));
 			u.searchParams.set('c', '7'); // smart crop
 		}
 		return u.toString();
@@ -127,35 +216,92 @@ export function parseFeed(xml) {
 		.filter((a) => a.title && isHttp(a.link));
 }
 
+// Which copy of a story to show: one with a picture and summary, linking to the publisher.
+const isMsnChannel = (a) => / on MSN$/i.test(a.source || '');
+const quality = (a) =>
+	(a.image ? 3 : 0) +
+	(a.summary ? 2 : 0) +
+	(hostname(a.link) === 'news.google.com' ? 0 : 2) +
+	(isUK(a) ? 1 : 0) -
+	(isMsnChannel(a) ? 1 : 0); // prefer the publisher's own copy
+
 /**
- * Removes repeats (same story via several searches/outlets) and sorts newest first.
- * When a story appears twice, the copy from the earlier list wins, so pass Bing
- * lists (real links + images) before Google's.
+ * Groups copies of the same story (same link, or a near-identical headline), keeps the best copy,
+ * and sorts newest first. Each story gets `coverage` (how many outlets ran it) and `alsoIn`.
  */
 export function mergeArticles(lists, limit = Infinity) {
-	const seen = new Set();
-	return lists
-		.flat()
-		.filter((a) => {
-			const key = a.title.toLowerCase().replace(/\W+/g, ' ').trim();
-			const url = a.link.replace(/[?#].*$/, '');
-			if (seen.has(key) || seen.has(url)) return false;
-			seen.add(key);
-			seen.add(url);
-			return true;
+	const clusters = [];
+	const byUrl = new Map();
+	for (const a of lists.flat()) {
+		const url = canonicalUrl(a.link);
+		let c = byUrl.get(url) || clusters.find((c) => c.items.some((b) => sameStory(a, b)));
+		if (!c) clusters.push((c = { items: [] }));
+		c.items.push(a);
+		byUrl.set(url, c);
+	}
+	return clusters
+		.map(({ items }) => {
+			const best = items.reduce((x, y) => (quality(y) > quality(x) ? y : x));
+			const sources = [...new Set(items.map((i) => i.source).filter(Boolean))];
+			// The earliest report dates the story; summary/picture can come from any copy.
+			const dates = items.map((i) => i.date).filter(Boolean).sort();
+			return {
+				...best,
+				date: best.date || dates[0] || null,
+				summary: best.summary || items.find((i) => i.summary)?.summary || '',
+				image: best.image || items.find((i) => i.image)?.image || '',
+				coverage: sources.length || 1,
+				alsoIn: sources.filter((src) => src !== best.source).slice(0, 3),
+			};
 		})
 		.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
 		.slice(0, limit);
 }
 
-/** Splits a pool of articles into { uk, world } sections. */
-export function splitSections(lists, now = Date.now()) {
-	const pool = mergeArticles(lists).filter(isAboutHotDogs);
-	const ukCutoff = new Date(now - UK_MAX_AGE_DAYS * 864e5).toISOString();
-	const uk = pool.filter((a) => isUK(a) && (!a.date || a.date >= ukCutoff)).slice(0, MAX_UK);
-	const world = pool.filter((a) => !uk.includes(a)).slice(0, MAX_WORLD);
-	return { uk, world };
+/** Every distinct, relevant story with its relevance score, newest first. */
+export function buildPool(lists) {
+	return mergeArticles(lists)
+		.map((a) => ({ ...a, relevance: relevanceScore(a) }))
+		.filter((a) => a.relevance >= RELEVANCE_THRESHOLD);
 }
+
+// ---------- featured stories ----------
+const FEATURED = 3;
+const ageDays = (a, now) => (a.date ? (now - new Date(a.date)) / 864e5 : Infinity);
+/** How front-page-worthy a story is: relevant, widely covered, recent, with a picture. */
+export function featureScore(a, now = Date.now()) {
+	const age = ageDays(a, now);
+	return (
+		a.relevance +
+		2 * Math.min(3, (a.coverage || 1) - 1) +
+		(age <= 2 ? 3 : age <= 4 ? 2 : age <= 7 ? 1 : 0) +
+		(a.image ? 3 : 0) +
+		(a.summary ? 1 : 0) -
+		(isMsnChannel(a) ? 4 : 0) // "… on MSN" is mostly short videos from small channels
+	);
+}
+function pickFeatured(pool, now) {
+	// Prefer this week's news; fall back to the last month on quiet weeks.
+	for (const days of [7, 30]) {
+		const recent = pool.filter((a) => ageDays(a, now) <= days);
+		if (recent.length >= FEATURED) {
+			return recent.sort((a, b) => featureScore(b, now) - featureScore(a, now)).slice(0, FEATURED);
+		}
+	}
+	return [...pool].sort((a, b) => featureScore(b, now) - featureScore(a, now)).slice(0, FEATURED);
+}
+
+/** Splits the stories into { featured, uk, world }; featured stories aren't repeated below. */
+export function pickSections(pool, now = Date.now()) {
+	const featured = pickFeatured(pool, now);
+	const rest = pool.filter((a) => !featured.includes(a));
+	const ukCutoff = new Date(now - UK_MAX_AGE_DAYS * 864e5).toISOString();
+	const uk = rest.filter((a) => isUK(a) && (!a.date || a.date >= ukCutoff)).slice(0, MAX_UK);
+	const world = rest.filter((a) => !uk.includes(a)).slice(0, MAX_WORLD);
+	return { featured, uk, world };
+}
+
+export const splitSections = (lists, now = Date.now()) => pickSections(buildPool(lists), now);
 
 async function fetchText(url, ms = 15000) {
 	const res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(ms) });
@@ -195,7 +341,7 @@ async function mapLimit(items, limit, fn) {
 
 const warn = (msg, e) => console.warn(`[daily-wiener] ${msg}: ${e?.cause?.code || e?.message || e}`);
 
-// Returns { uk, world }. Never throws: a news outage must not break the site build.
+// Returns { featured, uk, world }. Never throws: a news outage must not break the site build.
 export async function getHotdogNews() {
 	// Offline/dev: DAILY_WIENER_FIXTURES=path/a.xml,path/b.xml uses saved RSS files instead of the network.
 	const fixtures = process.env.DAILY_WIENER_FIXTURES;
@@ -213,16 +359,25 @@ export async function getHotdogNews() {
 		...BING_QUERIES.map((q) => load(bingUrl(q), `Bing "${q}"`)),
 		load(GOOGLE_URL, 'Google News'), // last, so Bing's copy of a story (with image) wins
 	]);
-	const { uk, world } = splitSections(lists);
+	const pool = buildPool(lists);
+	const now = Date.now();
 
-	// Fill in missing pictures from the article pages themselves (Google links can't be followed).
-	const missing = [...uk, ...world].filter((a) => !a.image && hostname(a.link) !== 'news.google.com');
+	// Fill in missing pictures from the article pages themselves (Google links can't be followed),
+	// for every story that might be shown, including front-page candidates, then pick again:
+	// a story with a picture makes a better front page.
+	const first = pickSections(pool, now);
+	const candidates = [...pool].sort((a, b) => featureScore(b, now) - featureScore(a, now)).slice(0, 10);
+	const shown = new Set([...first.featured, ...first.uk, ...first.world, ...candidates]);
+	const missing = [...shown].filter((a) => !a.image && hostname(a.link) !== 'news.google.com');
 	await mapLimit(missing, 6, async (a) => {
 		a.image = await findPageImage(a.link);
 	});
+	const { featured, uk, world } = pickSections(pool, now);
+	// The front page shows pictures bigger; ask Bing for a sharper copy.
+	for (const a of featured) a.imageLarge = sizeBingImage(a.image, 960, 540) || a.image;
 
-	const count = (l) => `${l.length} (${l.filter((a) => a.image).length} with images)`;
-	console.log(`[daily-wiener] UK: ${count(uk)}, world: ${count(world)}`);
-	if (!uk.length && !world.length) warn("Couldn't fetch hot dog news", 'no articles from any source');
-	return { uk, world };
+	const tally = (l) => `${l.length} (${l.filter((a) => a.image).length} with images)`;
+	console.log(`[daily-wiener] featured: ${tally(featured)}, UK: ${tally(uk)}, world: ${tally(world)}`);
+	if (!featured.length && !uk.length && !world.length) warn("Couldn't fetch hot dog news", 'no articles from any source');
+	return { featured, uk, world };
 }

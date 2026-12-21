@@ -13,7 +13,7 @@ import { CATEGORIES } from '../data/gillometer.js';
 		<title>Hot Dog Admin</title>
 		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 		<Analytics banner={false} />
-		<style>
+		<style is:global>
 			#map { height: 260px; border-radius: 8px; }
 			.field { width: 100%; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; padding: 0.7rem; color: #fff; font-size: 16px; }
 			.btn { background: #e8a33d; color: #1a1a1a; font-weight: 700; border-radius: 8px; padding: 0.75rem 1rem; }
@@ -166,7 +166,149 @@ import { CATEGORIES } from '../data/gillometer.js';
 				<button type="button" id="scoresSave" class="btn w-full hidden">Save scores</button>
 				<p id="scoresStatus" class="text-sm text-gray-300"></p>
 			</div>
+
+			<!-- The People's Hot Dogs: moderate fan submissions (Supabase) -->
+			<div class="border-t border-gray-700 pt-5 space-y-3">
+				<h2 class="text-xl font-bold">📸 Fan submissions</h2>
+				<p class="text-sm text-gray-400">
+					Photos fans send in from <a href="/fans/submit" class="underline">/fans/submit</a>. Nothing appears on the site until you approve it.
+					Rejecting deletes the photo for good.
+				</p>
+				<form id="fanLogin" class="hidden space-y-2">
+					<p class="text-sm text-gray-300">Sign in with your Supabase moderator account (not your GitHub password).</p>
+					<input id="fanEmail" type="email" class="field" placeholder="email" autocomplete="username" required />
+					<input id="fanPassword" type="password" class="field" placeholder="password" autocomplete="current-password" required />
+					<button class="btn-alt w-full">Sign in to moderate</button>
+				</form>
+				<div id="fanApp" class="hidden space-y-3">
+					<div class="flex justify-between items-center text-sm text-gray-400">
+						<span id="fanWho"></span>
+						<span class="flex gap-3">
+							<button type="button" id="fanRefresh" class="underline">Refresh</button>
+							<button type="button" id="fanSignOut" class="underline">Sign out</button>
+						</span>
+					</div>
+					<h3 class="font-bold">Waiting for approval <span id="fanPendingCount" class="text-gray-400 font-normal"></span></h3>
+					<ul id="fanPending" class="space-y-3"></ul>
+					<details>
+						<summary class="cursor-pointer font-bold">Approved <span id="fanApprovedCount" class="text-gray-400 font-normal"></span></summary>
+						<ul id="fanApproved" class="space-y-3 mt-3"></ul>
+					</details>
+				</div>
+				<p id="fanStatus" class="text-sm text-gray-300" aria-live="polite"></p>
+			</div>
 		</section>
+
+		<script>
+			import { photoUrl, storedSession, signIn, signOut, listSubmissions, approveSubmission, deleteSubmission } from '../scripts/fans.js';
+
+			const $ = (id) => document.getElementById(id);
+			const fanStatus = (msg) => ($('fanStatus').textContent = msg);
+			const when = (iso) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+
+			// Everything in a submission was typed by a visitor: build with textContent only.
+			function el(tag, props = {}, ...children) {
+				const node = Object.assign(document.createElement(tag), props);
+				node.append(...children.filter((c) => c != null && c !== ''));
+				return node;
+			}
+
+			function card(row, pending) {
+				const where = [row.place, row.country].filter(Boolean).join(', ');
+				const pin = row.lat != null ? `📍 ${row.lat}, ${row.lng}` : 'No map pin';
+				const actions = el('div', { className: 'flex gap-2 mt-2' });
+				const li = el(
+					'li',
+					{ className: 'bg-[#242424] rounded-lg p-3' },
+					el('a', { href: photoUrl(row.photo_path), target: '_blank', rel: 'noopener' },
+						el('img', { src: photoUrl(row.photo_path), alt: `Submitted photo: ${where}`, loading: 'lazy', className: 'w-full max-h-80 object-contain rounded bg-black' }),
+					),
+					el('p', { className: 'font-semibold mt-2', textContent: where }),
+					el('p', { className: 'text-sm text-gray-400', textContent: `by ${row.name} · ${when(row.created_at)} · ${pin}` }),
+					row.caption ? el('p', { className: 'text-sm text-gray-200 mt-1 whitespace-pre-wrap', textContent: row.caption }) : null,
+					actions,
+				);
+				const act = (label, cls, fn, confirmMsg) => {
+					const b = el('button', { type: 'button', className: cls, textContent: label });
+					b.addEventListener('click', async () => {
+						if (confirmMsg && !confirm(confirmMsg)) return;
+						actions.querySelectorAll('button').forEach((x) => (x.disabled = true));
+						try {
+							await fn(row);
+							li.remove();
+							fanStatus(`${label === 'Approve' ? 'Approved' : 'Deleted'}: ${where}`);
+							if (label === 'Approve') load();
+							else updateCounts();
+						} catch (e) {
+							fanStatus(`❌ ${e.message}`);
+							actions.querySelectorAll('button').forEach((x) => (x.disabled = false));
+						}
+					});
+					actions.append(b);
+				};
+				if (pending) {
+					act('Approve', 'btn flex-1', (r) => approveSubmission(r.id));
+					act('Reject', 'btn-alt flex-1', deleteSubmission, 'Reject and permanently delete this photo?');
+				} else {
+					act('Remove from site', 'btn-alt', deleteSubmission, 'Take this photo down and permanently delete it?');
+				}
+				li.dataset.card = '';
+				return li;
+			}
+
+			function updateCounts() {
+				const count = (id) => $(id).querySelectorAll('[data-card]').length;
+				$('fanPendingCount').textContent = `(${count('fanPending')})`;
+				$('fanApprovedCount').textContent = `(${count('fanApproved')})`;
+				if (!count('fanPending')) $('fanPending').replaceChildren(el('li', { className: 'text-sm text-gray-400', textContent: 'Nothing waiting. 🎉' }));
+			}
+
+			async function load() {
+				fanStatus('Loading submissions…');
+				try {
+					const [pending, approved] = await Promise.all([listSubmissions('pending'), listSubmissions('approved')]);
+					$('fanPending').replaceChildren(...pending.map((r) => card(r, true)));
+					$('fanApproved').replaceChildren(...approved.map((r) => card(r, false)));
+					updateCounts();
+					fanStatus('');
+				} catch (e) {
+					fanStatus(`❌ ${e.message}`);
+					if (!storedSession()) showFans();
+				}
+			}
+
+			function showFans() {
+				const s = storedSession();
+				$('fanLogin').classList.toggle('hidden', Boolean(s));
+				$('fanApp').classList.toggle('hidden', !s);
+				if (s) {
+					$('fanWho').textContent = `Moderating as ${s.email}`;
+					load();
+				}
+			}
+
+			$('fanLogin').addEventListener('submit', async (e) => {
+				e.preventDefault();
+				fanStatus('Signing in…');
+				try {
+					await signIn(($('fanEmail') as HTMLInputElement).value.trim(), ($('fanPassword') as HTMLInputElement).value);
+					($('fanPassword') as HTMLInputElement).value = '';
+					showFans();
+				} catch (err) {
+					fanStatus(`❌ ${err.message}`);
+				}
+			});
+			$('fanSignOut').addEventListener('click', () => {
+				signOut();
+				$('fanPending').replaceChildren();
+				$('fanApproved').replaceChildren();
+				fanStatus('Signed out.');
+				showFans();
+			});
+			$('fanRefresh').addEventListener('click', load);
+
+			showFans();
+		</script>
 
 		<script>
 			import L from 'leaflet';

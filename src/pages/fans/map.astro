@@ -1,0 +1,97 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+	title="Fan map | The People's Hot Dogs"
+	description="A map of hot dogs sent in by fans of Richard Gill's Hot Dog World Tour, from all over the world."
+>
+	<style is:global>
+		#fan-map {
+			height: 70vh;
+			min-height: 360px;
+			border-radius: 12px;
+		}
+		#fan-map .leaflet-popup-content-wrapper {
+			background: #1f1f1f;
+			color: #fff;
+			border: 2px solid #facc15;
+			border-radius: 10px;
+		}
+		#fan-map .leaflet-popup-tip {
+			background: #facc15;
+		}
+		#fan-map .leaflet-popup-content {
+			margin: 10px;
+			width: 220px !important;
+		}
+		#fan-map .leaflet-popup-close-button {
+			color: #fff;
+		}
+	</style>
+
+	<header class="text-center mb-6 max-w-2xl mx-auto">
+		<p class="text-sm mb-2"><a href="/fans" class="text-red-400 hover:underline">‹ The People's Hot Dogs</a></p>
+		<h1 class="text-3xl md:text-4xl font-black mb-2">🗺️ Fan map</h1>
+		<p class="text-gray-300">
+			Where fans have eaten their hot dogs. Want to see Richard's own? That's on the <a href="/map" class="text-red-400 underline">main map</a>.
+		</p>
+	</header>
+
+	<main class="max-w-6xl mx-auto mb-8">
+		<p id="fan-map-status" class="text-center text-gray-400 mb-3" aria-live="polite">Loading the fan map…</p>
+		<div id="fan-map" role="region" aria-label="Map of fan hot dogs"></div>
+		<p class="text-center mt-4">
+			<a href="/fans/submit" class="inline-block px-5 py-2.5 rounded-xl bg-red-500 text-white font-semibold no-underline hover:bg-red-600 transition-colors">📤 Add your hot dog to the map</a>
+		</p>
+	</main>
+
+	<script>
+		import L from 'leaflet';
+		import 'leaflet/dist/leaflet.css';
+		import { fetchApproved, photoUrl } from '../../scripts/fans.js';
+
+		const status = document.getElementById('fan-map-status');
+		const map = L.map('fan-map', { attributionControl: false, worldCopyJump: true }).setView([30, 0], 2);
+		L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=cb1_2gnr_1_7843833bbae77bd1655245cf', { maxZoom: 19 }).addTo(map);
+
+		const where = (f) => [f.place, f.country].filter(Boolean).join(', ');
+
+		// Popup built from DOM nodes with textContent: everything here was typed by visitors.
+		function popup(f) {
+			const box = document.createElement('div');
+			const img = Object.assign(document.createElement('img'), {
+				src: photoUrl(f.photo_path),
+				alt: `${f.name}'s hot dog at ${where(f)}`,
+				loading: 'lazy',
+				className: 'w-full h-36 object-cover rounded mb-2',
+			});
+			const title = Object.assign(document.createElement('strong'), { className: 'block text-base', textContent: where(f) });
+			const by = Object.assign(document.createElement('span'), { className: 'block text-sm text-gray-400', textContent: `by ${f.name}` });
+			box.append(img, title, by);
+			if (f.caption) box.append(Object.assign(document.createElement('span'), { className: 'block text-sm text-gray-200 mt-1', textContent: f.caption }));
+			return box;
+		}
+
+		(async () => {
+			try {
+				const pinned = (await fetchApproved()).filter((f) => Number.isFinite(f.lat) && Number.isFinite(f.lng));
+				if (!pinned.length) {
+					status.textContent = 'No fan hot dogs on the map yet. Send one in with a pin and it could be the first!';
+					return;
+				}
+				const markers = pinned.map((f) =>
+					L.circleMarker([f.lat, f.lng], { radius: 8, color: '#1a1a1a', weight: 2, fillColor: '#facc15', fillOpacity: 1 })
+						.bindPopup(() => popup(f))
+						.bindTooltip(where(f)),
+				);
+				const group = L.featureGroup(markers).addTo(map);
+				map.fitBounds(group.getBounds(), { padding: [40, 40], maxZoom: 10 });
+				status.textContent = `${pinned.length} fan hot dog${pinned.length === 1 ? '' : 's'} on the map.`;
+			} catch (e) {
+				status.textContent = "Couldn't load the fan map right now. Please try again later.";
+				console.error(e);
+			}
+		})();
+	</script>
+</BaseLayout>

@@ -7,6 +7,8 @@ interface Article {
 	summary: string;
 	image: string;
 	date: string | null;
+	alsoIn?: string[];
+	coverage?: number;
 }
 interface Props {
 	articles: Article[];
@@ -51,6 +53,9 @@ const fmtDate = (iso: string) =>
 						{a.source && a.date && ' · '}
 						{a.date && <time datetime={a.date}>{fmtDate(a.date)}</time>}
 					</span>
+					{a.alsoIn?.length > 0 && (
+						<span class="block text-xs text-gray-500 mt-0.5">Also in {a.alsoIn.join(', ')}{(a.coverage ?? 0) > a.alsoIn.length + 1 && ' and more'}</span>
+					)}
 				</span>
 			</a>
 		</li>

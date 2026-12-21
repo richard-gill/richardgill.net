@@ -3,10 +3,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import NewsList from '../components/NewsList.astro';
 import { getHotdogNews } from '../data/hotdogNews.js';
 
-const { uk, world } = await getHotdogNews();
+const { featured = [], uk, world } = await getHotdogNews();
+const [lead, ...runnersUp] = featured;
 const updated = new Date();
 
 const fmt = (iso, opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...opts }).format(new Date(iso));
+const fmtShort = (iso) => fmt(iso, { day: 'numeric', month: 'short', year: 'numeric' });
+const coverageText = (a) =>
+	a.coverage > 1 ? `Covered by ${a.coverage} outlets${a.alsoIn?.length ? `, including ${a.alsoIn.join(', ')}` : ''}` : '';
 ---
 
 <BaseLayout
@@ -22,7 +26,75 @@ const fmt = (iso, opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/
 	</header>
 
 	<main class="max-w-2xl mx-auto mb-8">
-		{uk.length === 0 && world.length === 0 ? (
+		{lead && (
+			<section aria-labelledby="featured-heading" class="mb-12">
+				<h2 id="featured-heading" class="text-xs uppercase tracking-[0.25em] text-red-400 font-black mb-3">📰 Front page</h2>
+
+				<a href={lead.link} target="_blank" rel="noopener noreferrer" class="group block no-underline text-white" data-track="news_click" data-track-slot="lead">
+					<span class="relative block aspect-video rounded-xl overflow-hidden bg-[#2a2a2a] mb-3">
+						<span class="absolute inset-0 flex items-center justify-center text-6xl" aria-hidden="true">🌭</span>
+						{lead.image && (
+							<img
+								src={lead.imageLarge || lead.image}
+								alt=""
+								loading="eager"
+								fetchpriority="high"
+								decoding="async"
+								referrerpolicy="no-referrer"
+								width="960"
+								height="540"
+								class="relative w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+								onerror="this.remove()"
+							/>
+						)}
+					</span>
+					<span class="block text-2xl md:text-3xl font-black leading-tight group-hover:text-red-400 group-hover:underline">
+						{lead.title}
+						<span class="sr-only">(opens in a new tab)</span>
+					</span>
+					{lead.summary && <span class="block text-gray-300 mt-2 leading-relaxed">{lead.summary}</span>}
+					<span class="block text-sm text-gray-400 mt-2">
+						{lead.source}{lead.source && lead.date && ' · '}{lead.date && <time datetime={lead.date}>{fmtShort(lead.date)}</time>}
+					</span>
+					{coverageText(lead) && <span class="block text-xs text-gray-500 mt-1">{coverageText(lead)}</span>}
+				</a>
+
+				{runnersUp.length > 0 && (
+					<div class="grid sm:grid-cols-2 gap-5 mt-6 pt-6 border-t border-gray-800">
+						{runnersUp.map((a, i) => (
+							<a href={a.link} target="_blank" rel="noopener noreferrer" class="group block no-underline text-white" data-track="news_click" data-track-slot={`featured-${i + 2}`}>
+								<span class="relative block aspect-video rounded-lg overflow-hidden bg-[#2a2a2a] mb-2">
+									<span class="absolute inset-0 flex items-center justify-center text-4xl" aria-hidden="true">🌭</span>
+									{a.image && (
+										<img
+											src={a.imageLarge || a.image}
+											alt=""
+											loading="eager"
+											decoding="async"
+											referrerpolicy="no-referrer"
+											width="960"
+											height="540"
+											class="relative w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+											onerror="this.remove()"
+										/>
+									)}
+								</span>
+								<span class="block text-lg font-bold leading-snug group-hover:text-red-400 group-hover:underline">
+									{a.title}
+									<span class="sr-only">(opens in a new tab)</span>
+								</span>
+								<span class="block text-sm text-gray-400 mt-1">
+									{a.source}{a.source && a.date && ' · '}{a.date && <time datetime={a.date}>{fmtShort(a.date)}</time>}
+								</span>
+								{coverageText(a) && <span class="block text-xs text-gray-500 mt-0.5">{coverageText(a)}</span>}
+							</a>
+						))}
+					</div>
+				)}
+			</section>
+		)}
+
+		{uk.length === 0 && world.length === 0 && !lead ? (
 			<p class="text-center text-gray-400 py-12">
 				The news van hasn't arrived yet. Check back tomorrow for fresh hot dog headlines.
 			</p>
@@ -48,7 +120,7 @@ const fmt = (iso, opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/
 						<span class="hidden sm:inline text-xs font-normal text-gray-500 whitespace-nowrap">last 3 months</span>
 					</h2>
 					{uk.length > 0 ? (
-						<NewsList articles={uk} eagerCount={4} />
+						<NewsList articles={uk} eagerCount={lead ? 0 : 4} />
 					) : (
 						<p class="text-gray-400 py-6">
 							Britain's been quiet on the hot dog front lately. The world's been busier, see below.
@@ -62,7 +134,7 @@ const fmt = (iso, opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/
 							<span>🌍 From Around the World</span>
 							<span class="hidden sm:inline text-xs font-normal text-gray-500 whitespace-nowrap">latest</span>
 						</h2>
-						<NewsList articles={world} eagerCount={uk.length ? 0 : 4} />
+						<NewsList articles={world} eagerCount={uk.length || lead ? 0 : 4} />
 					</section>
 				)}
 			</>

@@ -1,21 +1,11 @@
 // Hot or Not Dog: shared vote storage (Supabase REST API, no SDK needed).
+// The database rules in supabase/hotornot.sql only let the public key add votes and read the totals.
 import { trackEvent } from './analytics.js';
-//
-// From Supabase → Project Settings → API.
-// The publishable (anon) key is designed to be public: the database rules in
-// supabase/hotornot.sql only let it add votes and read the totals.
-const SUPABASE_URL = 'https://nyhqutvpgrtssvnuvhgf.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_X2rODkYRNVHCJ97op4oVUw_5_waU_ZY';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, supabaseHeaders } from './supabase.js';
 
 export const votingEnabled = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-const headers = {
-	apikey: SUPABASE_ANON_KEY,
-	'Content-Type': 'application/json',
-	// Legacy "eyJ…" anon keys are JWTs and also go in Authorization;
-	// newer "sb_publishable_…" keys must only be sent as `apikey`.
-	...(SUPABASE_ANON_KEY.startsWith('eyJ') && { Authorization: `Bearer ${SUPABASE_ANON_KEY}` }),
-};
+const headers = supabaseHeaders(null, { 'Content-Type': 'application/json' });
 
 // Remember which pictures this browser has voted on, so people get one vote each per picture.
 // Change VOTE_ROUND to give every visitor a full deck again (e.g. after wiping the votes table).

@@ -1,0 +1,116 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+	title="The People's Hot Dogs | Hot Dog World Tour"
+	description="Hot dogs from fans of Richard Gill's Hot Dog World Tour, eaten all over the world. Send in your own hot dog photo!"
+>
+	<header class="text-center mb-8 max-w-2xl mx-auto">
+		<h1 class="text-3xl md:text-4xl font-black mb-2">📸 The People's Hot Dogs</h1>
+		<p class="text-gray-300 mb-5">
+			Hot dogs from fans all over the world. Eaten a good one? Send it in and it could join the gallery.
+		</p>
+		<div class="flex flex-wrap justify-center gap-3">
+			<a href="/fans/submit" class="px-5 py-2.5 rounded-xl bg-red-500 text-white font-semibold no-underline hover:bg-red-600 transition-colors">📤 Send your hot dog</a>
+			<a href="/fans/map" class="px-5 py-2.5 rounded-xl border-2 border-red-400 text-white font-semibold no-underline hover:bg-red-400/15 transition-colors">🗺️ Fan map</a>
+		</div>
+	</header>
+
+	<main class="max-w-6xl mx-auto mb-8">
+		<p id="fan-status" class="text-center text-gray-400 py-10" aria-live="polite">Loading fan photos…</p>
+		<div id="fan-gallery-wrap" hidden>
+			<ul id="fan-gallery" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></ul>
+		</div>
+	</main>
+
+	<dialog id="fan-dialog" class="bg-transparent p-0 max-w-[95vw] max-h-[95vh] backdrop:bg-black/90" aria-labelledby="fan-dialog-title">
+		<div class="flex flex-col items-center text-white">
+			<img id="fan-dialog-img" alt="" class="max-w-[92vw] max-h-[72vh] object-contain rounded" />
+			<div class="text-center mt-3 max-w-xl px-2">
+				<h2 id="fan-dialog-title" class="text-xl font-bold"></h2>
+				<p id="fan-dialog-meta" class="text-gray-400 text-sm"></p>
+				<p id="fan-dialog-caption" class="text-gray-200 mt-2"></p>
+			</div>
+			<form method="dialog" class="mt-3">
+				<button class="px-4 py-2 rounded-lg border border-gray-500 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">Close</button>
+			</form>
+		</div>
+	</dialog>
+
+	<script>
+		import { fetchApproved, photoUrl } from '../../scripts/fans.js';
+
+		const status = document.getElementById('fan-status');
+		const gallery = document.getElementById('fan-gallery');
+		const dialog = document.getElementById('fan-dialog') as HTMLDialogElement;
+		const fmtDate = (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso));
+		const where = (f) => [f.place, f.country].filter(Boolean).join(', ');
+
+		// Build elements with textContent only: everything here was typed by visitors.
+		function el(tag, props = {}, ...children) {
+			const node = Object.assign(document.createElement(tag), props);
+			node.append(...children.filter((c) => c != null && c !== ''));
+			return node;
+		}
+
+		function open(f) {
+			const img = document.getElementById('fan-dialog-img') as HTMLImageElement;
+			img.src = photoUrl(f.photo_path);
+			img.alt = `${f.name}'s hot dog at ${where(f)}`;
+			document.getElementById('fan-dialog-title').textContent = where(f);
+			document.getElementById('fan-dialog-meta').textContent = `Sent in by ${f.name} · ${fmtDate(f.created_at)}`;
+			document.getElementById('fan-dialog-caption').textContent = f.caption || '';
+			dialog.showModal();
+		}
+		dialog.addEventListener('click', (e) => {
+			if (e.target === dialog) dialog.close(); // click outside the content
+		});
+
+		(async () => {
+		try {
+			const fans = await fetchApproved();
+			if (!fans.length) {
+				status.replaceChildren(
+					'No fan photos yet. ',
+					el('a', { href: '/fans/submit', className: 'text-red-400 underline', textContent: 'Be the first to send one in!' }),
+				);
+			} else {
+				status.textContent = `${fans.length} hot dog${fans.length === 1 ? '' : 's'} from fans so far.`;
+				status.className = 'text-center text-gray-400 mb-4';
+				gallery.append(
+					...fans.map((f) => {
+						const btn = el(
+							'button',
+							{
+								type: 'button',
+								className: 'group block w-full text-left rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400',
+							},
+							el('span', { className: 'block aspect-square overflow-hidden rounded-lg bg-[#2a2a2a]' },
+								el('img', {
+									src: photoUrl(f.photo_path),
+									alt: `${f.name}'s hot dog at ${where(f)}`,
+									loading: 'lazy',
+									decoding: 'async',
+									width: f.width,
+									height: f.height,
+									className: 'w-full h-full object-cover transition-transform duration-300 group-hover:scale-105',
+								}),
+							),
+							el('span', { className: 'block mt-2 font-semibold leading-snug text-white', textContent: `📍 ${where(f)}` }),
+							el('span', { className: 'block text-sm text-gray-400', textContent: `by ${f.name}` }),
+							f.caption ? el('span', { className: 'block text-sm text-gray-300 line-clamp-2 mt-0.5', textContent: f.caption }) : null,
+						);
+						btn.addEventListener('click', () => open(f));
+						return el('li', {}, btn);
+					}),
+				);
+				document.getElementById('fan-gallery-wrap').hidden = false;
+			}
+		} catch (e) {
+			status.textContent = "Couldn't load the fan photos right now. Please try again later.";
+			console.error(e);
+		}
+		})();
+	</script>
+</BaseLayout>

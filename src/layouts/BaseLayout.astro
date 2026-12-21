@@ -46,6 +46,7 @@ const navLinks = [
 	{ href: '/dailywiener', label: 'Daily Wiener' },
 	{ href: '/stats', label: 'Stats' },
 	{ href: '/timeline', label: 'Timeline' },
+	{ href: '/fans', label: 'Fans' },
 ];
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const isActive = (href: string) => (href === '/' ? currentPath === '/' : currentPath === href || currentPath.startsWith(`${href}/`));
