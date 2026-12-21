@@ -1,10 +1,10 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { hotdogImages } from '../data/hotdogImages.js';
+import { hotdogs } from '../data/hotdogs.js';
 
 // Dates are 'YYYY-MM-DD', 'YYYY-MM' or just 'YYYY' (backfilled from memory).
 const DATE_RE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
-const dogs = hotdogImages.filter((h) => h.file !== 'wherenext.webp');
+const dogs = hotdogs;
 const dated = dogs.filter((h) => DATE_RE.test(h.date || '')).sort((a, b) => b.date.localeCompare(a.date));
 const undated = dogs.filter((h) => !DATE_RE.test(h.date || ''));
 
@@ -48,10 +48,10 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 					{dogs.map((dog) => (
 						<li class="relative pl-6">
 							<span class="absolute -left-[9px] top-3 w-4 h-4 rounded-full bg-red-500 border-2 border-[#1a1a1a]" aria-hidden="true"></span>
-							<div class="flex gap-3 sm:gap-4 bg-[#242424] rounded-xl overflow-hidden">
+							<a href={dog.url} class="flex gap-3 sm:gap-4 bg-[#242424] rounded-xl overflow-hidden text-white no-underline transition-colors hover:bg-[#2e2e2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
 								<img
 									src={`/images/thumbs/sm/${dog.file}`}
-									alt={dog.title}
+									alt=""
 									width="112"
 									height="112"
 									loading="lazy"
@@ -68,7 +68,7 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 										{dog.description}
 									</p>
 								</div>
-							</div>
+							</a>
 						</li>
 					))}
 				</ol>
@@ -83,10 +83,10 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 				</p>
 				<div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
 					{undated.map((dog) => (
-						<figure class="bg-[#242424] rounded-lg overflow-hidden">
-							<img src={`/images/thumbs/sm/${dog.file}`} alt={dog.title} width="160" height="120" loading="lazy" class="w-full aspect-[4/3] object-cover" />
-							<figcaption class="text-xs px-2 py-1 truncate">{dog.title}</figcaption>
-						</figure>
+						<a href={dog.url} class="block bg-[#242424] rounded-lg overflow-hidden text-white no-underline hover:bg-[#2e2e2e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
+							<img src={`/images/thumbs/sm/${dog.file}`} alt="" width="160" height="120" loading="lazy" class="w-full aspect-[4/3] object-cover" />
+							<span class="block text-xs px-2 py-1 truncate">{dog.title}</span>
+						</a>
 					))}
 				</div>
 			</section>

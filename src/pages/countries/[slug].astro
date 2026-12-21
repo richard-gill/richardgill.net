@@ -1,0 +1,95 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { countries, formatDate, imagePath, inCountry, SITE_NAME } from '../../data/hotdogs.js';
+
+export function getStaticPaths() {
+	return countries.map((country) => ({ params: { slug: country.slug }, props: { country } }));
+}
+
+const { country } = Astro.props;
+const abs = (p) => new URL(p, Astro.site).toString();
+const n = country.hotdogs.length;
+const places = country.hotdogs.map((h) => h.title);
+const placeList = places.length > 4 ? `${places.slice(0, 4).join(', ')} and more` : places.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const where = inCountry(country.name);
+const pageTitle = `Hot dogs in ${where} (${n}) | Hot Dog World Tour`;
+const description = `${n} hot dog${n === 1 ? '' : 's'} eaten in ${where} on Richard Gill's Hot Dog World Tour: ${placeList}.`;
+const cover = country.hotdogs[0];
+
+const jsonLd = [
+	{
+		'@context': 'https://schema.org',
+		'@type': 'CollectionPage',
+		url: abs(country.url),
+		name: pageTitle,
+		description,
+		isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: abs('/') },
+		about: { '@type': 'Country', name: country.name },
+		mainEntity: {
+			'@type': 'ItemList',
+			numberOfItems: n,
+			itemListElement: country.hotdogs.map((h, i) => ({
+				'@type': 'ListItem',
+				position: i + 1,
+				url: abs(h.url),
+				name: h.title,
+			})),
+		},
+	},
+	{
+		'@context': 'https://schema.org',
+		'@type': 'BreadcrumbList',
+		itemListElement: [
+			{ '@type': 'ListItem', position: 1, name: 'Hot Dog World Tour', item: abs('/') },
+			{ '@type': 'ListItem', position: 2, name: 'Countries', item: abs('/countries') },
+			{ '@type': 'ListItem', position: 3, name: country.name, item: abs(country.url) },
+		],
+	},
+];
+---
+
+<BaseLayout
+	title={pageTitle}
+	description={description}
+	shareImage={`/share/${cover.slug}.jpg`}
+	shareImageAlt={`${cover.title}, ${country.name}`}
+	jsonLd={jsonLd}
+>
+	<main class="max-w-5xl mx-auto">
+		<nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4">
+			<ol class="flex flex-wrap gap-x-2">
+				<li><a href="/" class="text-gray-400 hover:text-white">Gallery</a></li>
+				<li aria-hidden="true">›</li>
+				<li><a href="/countries" class="text-gray-400 hover:text-white">Countries</a></li>
+				<li aria-hidden="true">›</li>
+				<li aria-current="page" class="text-gray-300">{country.name}</li>
+			</ol>
+		</nav>
+
+		<header class="mb-6">
+			<h1 class="text-3xl md:text-4xl font-black mb-1">Hot dogs in {where}</h1>
+			<p class="text-gray-400">{n} hot dog{n === 1 ? '' : 's'} from the World Tour.</p>
+		</header>
+
+		<ul class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+			{country.hotdogs.map((h) => (
+				<li>
+					<a href={h.url} class="group block">
+						<img
+							src={imagePath(h.file, 'thumbs/sm')}
+							alt=""
+							width={h.width}
+							height={h.height}
+							loading="lazy"
+							class="w-full aspect-square object-cover rounded transition-transform group-hover:scale-[1.03]"
+						/>
+						<span class="block mt-1 font-semibold text-gray-100 group-hover:text-white">{h.title}</span>
+						{formatDate(h.date) && <span class="block text-xs text-gray-400">{formatDate(h.date)}</span>}
+					</a>
+				</li>
+			))}
+		</ul>
+
+		<p class="mt-8 text-sm"><a href="/countries" class="text-red-400 hover:underline">‹ All countries</a></p>
+	</main>
+</BaseLayout>

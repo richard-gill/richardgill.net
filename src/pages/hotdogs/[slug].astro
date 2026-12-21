@@ -1,0 +1,165 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { hotdogs, countries, formatDate, isoDate, imagePath, inCountry, SITE_NAME } from '../../data/hotdogs.js';
+
+export function getStaticPaths() {
+	return hotdogs.map((dog, i) => ({
+		params: { slug: dog.slug },
+		props: {
+			dog,
+			prev: hotdogs[(i - 1 + hotdogs.length) % hotdogs.length],
+			next: hotdogs[(i + 1) % hotdogs.length],
+		},
+	}));
+}
+
+const { dog, prev, next } = Astro.props;
+const site = Astro.site;
+const abs = (p) => new URL(p, site).toString();
+
+const dateText = formatDate(dog.date);
+const rating = Math.max(0, Math.min(5, Math.round(Number(dog.rating) || 0)));
+const stars = rating ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : '';
+const hotDogWords = /hot ?dog|currywurst/i.test(dog.title) ? dog.title : `${dog.title} hot dog`;
+const pageTitle = `${hotDogWords}, ${dog.country} | Hot Dog World Tour`;
+const metaDescription = [
+	dog.description,
+	rating ? `Rated ${rating}/5.` : '',
+	dateText ? `Eaten ${dateText}.` : '',
+	`One of ${hotdogs.length} hot dogs on Richard Gill's Hot Dog World Tour.`,
+]
+	.filter(Boolean)
+	.join(' ');
+
+const country = countries.find((c) => c.slug === dog.countrySlug);
+const moreFromCountry = country.hotdogs.filter((h) => h.slug !== dog.slug).slice(0, 6);
+const shareImage = `/share/${dog.slug}.jpg`;
+
+const jsonLd = [
+	{
+		'@context': 'https://schema.org',
+		'@type': 'WebPage',
+		'@id': abs(dog.url),
+		url: abs(dog.url),
+		name: pageTitle,
+		description: metaDescription,
+		isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: abs('/') },
+		primaryImageOfPage: {
+			'@type': 'ImageObject',
+			contentUrl: abs(imagePath(dog.file)),
+			thumbnailUrl: abs(imagePath(dog.file, 'thumbs')),
+			width: dog.width,
+			height: dog.height,
+			caption: dog.description,
+			name: dog.title,
+			...(isoDate(dog.date) && { dateCreated: dog.date }),
+			creator: { '@type': 'Person', name: 'Richard Gill' },
+			creditText: 'Richard Gill',
+			copyrightNotice: 'Richard Gill',
+			contentLocation: {
+				'@type': 'Place',
+				name: dog.title,
+				address: { '@type': 'PostalAddress', addressCountry: dog.country },
+				...(dog.lat != null && { geo: { '@type': 'GeoCoordinates', latitude: dog.lat, longitude: dog.lng } }),
+			},
+		},
+	},
+	{
+		'@context': 'https://schema.org',
+		'@type': 'BreadcrumbList',
+		itemListElement: [
+			{ '@type': 'ListItem', position: 1, name: 'Hot Dog World Tour', item: abs('/') },
+			{ '@type': 'ListItem', position: 2, name: 'Countries', item: abs('/countries') },
+			{ '@type': 'ListItem', position: 3, name: dog.country, item: abs(dog.countryUrl) },
+			{ '@type': 'ListItem', position: 4, name: dog.title, item: abs(dog.url) },
+		],
+	},
+];
+---
+
+<BaseLayout
+	title={pageTitle}
+	description={metaDescription}
+	shareImage={shareImage}
+	shareImageAlt={`${dog.title}: ${dog.description}`}
+	ogType="article"
+	jsonLd={jsonLd}
+>
+	<main class="max-w-3xl mx-auto">
+		<nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4">
+			<ol class="flex flex-wrap gap-x-2">
+				<li><a href="/" class="text-gray-400 hover:text-white">Gallery</a></li>
+				<li aria-hidden="true">›</li>
+				<li><a href={dog.countryUrl} class="text-gray-400 hover:text-white">{dog.country}</a></li>
+				<li aria-hidden="true">›</li>
+				<li aria-current="page" class="text-gray-300">{dog.title}</li>
+			</ol>
+		</nav>
+
+		<article>
+			<h1 class="text-3xl md:text-4xl font-black mb-2">{dog.title}</h1>
+			<p class="text-gray-400 mb-4">
+				🌭 Hot dog in {inCountry(dog.country) !== dog.country && 'the '}<a href={dog.countryUrl} class="text-red-400 hover:underline">{dog.country}</a>
+				{dateText && <> · <time datetime={isoDate(dog.date)}>{dateText}</time></>}
+			</p>
+
+			<img
+				src={imagePath(dog.file, 'thumbs')}
+				srcset={`${imagePath(dog.file, 'thumbs/sm')} 500w, ${imagePath(dog.file, 'thumbs')} 800w, ${imagePath(dog.file)} ${dog.width}w`}
+				sizes="(max-width: 800px) 100vw, 768px"
+				alt={`${dog.title}: ${dog.description}`}
+				width={dog.width}
+				height={dog.height}
+				fetchpriority="high"
+				class="w-full h-auto max-h-[80vh] object-contain rounded-lg bg-[#222] mb-4"
+			/>
+
+			{stars && (
+				<p class="text-2xl text-yellow-400 tracking-wider mb-2">
+					<span aria-hidden="true">{stars}</span>
+					<span class="sr-only">Rated {rating} out of 5</span>
+				</p>
+			)}
+			<p class="text-lg text-gray-200 leading-relaxed mb-2">{dog.description}</p>
+			{dog.boughtBy && <p class="text-red-300">🌭 Bought by {dog.boughtBy}. Thank you!</p>}
+			{dog.lat != null && (
+				<p class="mt-3 text-sm">
+					<a href="/map" class="text-red-400 hover:underline">🗺️ See it on the World Tour map</a>
+				</p>
+			)}
+		</article>
+
+		<nav aria-label="More hot dogs" class="flex justify-between gap-4 mt-8 text-sm">
+			<a href={prev.url} rel="prev" class="text-red-400 hover:underline">‹ {prev.title}</a>
+			<a href={next.url} rel="next" class="text-red-400 hover:underline text-right">{next.title} ›</a>
+		</nav>
+
+		{moreFromCountry.length > 0 && (
+			<section class="mt-10">
+				<h2 class="text-xl font-bold mb-3">More hot dogs from {inCountry(dog.country)}</h2>
+				<ul class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+					{moreFromCountry.map((h) => (
+						<li>
+							<a href={h.url} class="group block">
+								<img
+									src={imagePath(h.file, 'thumbs/sm')}
+									alt=""
+									width={h.width}
+									height={h.height}
+									loading="lazy"
+									class="w-full aspect-square object-cover rounded transition-transform group-hover:scale-[1.03]"
+								/>
+								<span class="block mt-1 text-sm text-gray-200 group-hover:text-white">{h.title}</span>
+							</a>
+						</li>
+					))}
+				</ul>
+				{country.hotdogs.length > moreFromCountry.length + 1 && (
+					<p class="mt-3 text-sm">
+						<a href={dog.countryUrl} class="text-red-400 hover:underline">All {country.hotdogs.length} hot dogs from {inCountry(dog.country)} ›</a>
+					</p>
+				)}
+			</section>
+		)}
+	</main>
+</BaseLayout>

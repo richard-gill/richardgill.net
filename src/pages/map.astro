@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogImages } from '../data/hotdogImages.js';
+import { hotdogByFile } from '../data/hotdogs.js';
 
-const locations = hotdogImages.filter((img) => img.lat);
+const locations = hotdogImages.filter((img) => img.lat).map((img) => ({ ...img, url: hotdogByFile[img.file]?.url }));
 const locationsJson = JSON.stringify(locations);
 ---
 
@@ -364,6 +365,7 @@ const locationsJson = JSON.stringify(locations);
 				starsHtml(loc.rating) +
 				`<p>${description}</p>` +
 				bought +
+				(loc.url ? `<p><a href="${loc.url}" style="color:#f87171">View this hot dog ›</a></p>` : '') +
 				`</div>`;
 
 			marker.bindPopup(popupHtml, { maxWidth: 320, minWidth: 200 });

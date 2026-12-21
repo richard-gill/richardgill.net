@@ -1,0 +1,88 @@
+---
+// Google Analytics 4 with Consent Mode v2.
+// Paste your GA4 Measurement ID below (GA → Admin → Data streams → your web stream).
+// While it's empty, nothing loads and no cookie banner shows.
+//
+// Analytics cookies stay off until the visitor accepts the banner (UK PECR / GDPR);
+// before that GA only receives cookieless pings.
+//
+// Events: any element with data-track="event_name" sends that event when clicked,
+// with its other data-track-* attributes as parameters. Scripts can call
+// window.trackEvent(name, params) (see src/scripts/analytics.js).
+export const GA_MEASUREMENT_ID = '';
+
+interface Props {
+	/** Hide the cookie banner (e.g. on the admin page). */
+	banner?: boolean;
+}
+const { banner = true } = Astro.props;
+---
+
+{GA_MEASUREMENT_ID && (
+	<>
+		<script is:inline define:vars={{ id: GA_MEASUREMENT_ID }}>
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			window.gtag = gtag;
+			let choice = null;
+			try { choice = localStorage.getItem('analytics-consent'); } catch {}
+			gtag('consent', 'default', {
+				ad_storage: 'denied',
+				ad_user_data: 'denied',
+				ad_personalization: 'denied',
+				analytics_storage: choice === 'granted' ? 'granted' : 'denied',
+			});
+			gtag('js', new Date());
+			gtag('config', id);
+			window.trackEvent = (name, params = {}) => gtag('event', name, params);
+
+			document.addEventListener('click', (e) => {
+				const el = e.target.closest?.('[data-track]');
+				if (!el) return;
+				const params = {};
+				for (const [k, v] of Object.entries(el.dataset)) {
+					if (k.startsWith('track') && k !== 'track') {
+						params[k.slice(5).replace(/^./, (c) => c.toLowerCase()).replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = v;
+					}
+				}
+				// beacon transport so the event still sends when the link opens a new page
+				window.trackEvent(el.dataset.track, { ...params, transport_type: 'beacon' });
+			});
+		</script>
+		<script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}></script>
+
+		{banner && (
+			<div
+				id="consent-banner"
+				hidden
+				role="region"
+				aria-label="Cookie choice"
+				class="fixed bottom-3 inset-x-3 z-[2000] mx-auto max-w-md rounded-xl border border-gray-700 bg-[#222]/95 backdrop-blur p-4 text-sm text-gray-200 shadow-xl"
+			>
+				<p class="mb-3">
+					Can I use analytics cookies to see which hot dogs people like? No ads, nothing sold.
+				</p>
+				<div class="flex gap-2 justify-end">
+					<button type="button" data-consent="denied" class="px-3 py-1.5 rounded-lg border border-gray-500 hover:bg-white/10">No thanks</button>
+					<button type="button" data-consent="granted" class="px-3 py-1.5 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-600">Accept</button>
+				</div>
+			</div>
+			<script is:inline>
+				(() => {
+					const banner = document.getElementById('consent-banner');
+					let choice = null;
+					try { choice = localStorage.getItem('analytics-consent'); } catch {}
+					if (choice) return;
+					banner.hidden = false;
+					banner.addEventListener('click', (e) => {
+						const value = e.target.closest('[data-consent]')?.dataset.consent;
+						if (!value) return;
+						try { localStorage.setItem('analytics-consent', value); } catch {}
+						window.gtag('consent', 'update', { analytics_storage: value });
+						banner.remove();
+					});
+				})();
+			</script>
+		)}
+	</>
+)}

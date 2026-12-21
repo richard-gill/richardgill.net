@@ -1,4 +1,5 @@
 // Hot or Not Dog: shared vote storage (Supabase REST API, no SDK needed).
+import { trackEvent } from './analytics.js';
 //
 // From Supabase → Project Settings → API.
 // The publishable (anon) key is designed to be public: the database rules in
@@ -46,6 +47,7 @@ export async function castVote(file, hot) {
 	});
 	if (!res.ok) throw new Error(`Vote failed (${res.status})`);
 	markVoted(file, hot); // only remember votes that actually saved
+	trackEvent('vote', { hot_dog: file, vote: hot ? 'hot' : 'not' });
 }
 
 // Returns { [file]: { hot, notHot } }

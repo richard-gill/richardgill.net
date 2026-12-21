@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
 import { hotdogsBought } from '../data/hotdogsBought.js';
+import Analytics from '../components/Analytics.astro';
+import { SITE_NAME } from '../data/hotdogs.js';
 
 interface Props {
 	title: string;
@@ -9,19 +11,36 @@ interface Props {
 	logo?: boolean;
 	/** Share-preview image (path from site root). Defaults to the generated /share.jpg. */
 	shareImage?: string;
-	/** Show the subtle site nav at the top of the page. */
+	/** Alt text for the share image. */
+	shareImageAlt?: string;
+	/** Show the subtle site nav at the top and bottom of the page. */
 	nav?: boolean;
+	/** og:type, e.g. 'article' for a single hot dog. */
+	ogType?: string;
+	/** JSON-LD structured data object(s) for this page. */
+	jsonLd?: object | object[];
 }
 
-const { title, description = 'Richard Gill\'s Hot Dog World Tour', logo = true, shareImage = '/share.jpg', nav = true } = Astro.props;
+const {
+	title,
+	description = SITE_NAME,
+	logo = true,
+	shareImage = '/share.jpg',
+	shareImageAlt = SITE_NAME,
+	nav = true,
+	ogType = 'website',
+	jsonLd,
+} = Astro.props;
 // Absolute URLs for share previews (WhatsApp, Facebook, X, iMessage, Slack…).
-const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+// No trailing slash, matching the site's own links (/stats, not /stats/); both URLs work.
+const pageUrl = new URL(Astro.url.pathname.replace(/(.)\/+$/, '$1'), Astro.site).toString();
 const shareImageUrl = new URL(shareImage, Astro.site).toString();
 const year = new Date().getFullYear();
 
 const navLinks = [
 	{ href: '/', label: 'Gallery' },
 	{ href: '/map', label: 'Map' },
+	{ href: '/countries', label: 'Countries' },
 	{ href: '/hotornot', label: 'Hot or Not' },
 	{ href: '/dailywiener', label: 'Daily Wiener' },
 	{ href: '/stats', label: 'Stats' },
@@ -53,8 +72,8 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 		<link rel="canonical" href={pageUrl} />
 
 		<!-- Share previews -->
-		<meta property="og:type" content="website" />
-		<meta property="og:site_name" content="Richard Gill's Hot Dog World Tour" />
+		<meta property="og:type" content={ogType} />
+		<meta property="og:site_name" content={SITE_NAME} />
 		<meta property="og:locale" content="en_GB" />
 		<meta property="og:title" content={title} />
 		<meta property="og:description" content={description} />
@@ -62,19 +81,21 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 		<meta property="og:image" content={shareImageUrl} />
 		<meta property="og:image:width" content="1200" />
 		<meta property="og:image:height" content="630" />
-		<meta property="og:image:alt" content="Richard Gill's Hot Dog World Tour" />
+		<meta property="og:image:alt" content={shareImageAlt} />
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:title" content={title} />
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={shareImageUrl} />
+		<meta name="twitter:image:alt" content={shareImageAlt} />
 
 		<link rel="shortcut icon" href="/favicon.ico" />
 		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-		<!-- Preload LCP images -->
-		<link rel="preload" href="/images/thumbs/amsterdam.webp" as="image" type="image/webp" fetchpriority="high" />
-		<link rel="preload" href="/images/thumbs/krakow.webp" as="image" type="image/webp" fetchpriority="high" />
-		<link rel="preload" href="/images/thumbs/Milan.webp" as="image" type="image/webp" fetchpriority="high" />
+		<link rel="sitemap" href="/sitemap-index.xml" />
+
+		{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+
+		<Analytics />
 
 		<slot name="head" />
 	</head>
@@ -124,6 +145,9 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 				{hotdogTiers.map((tier) => (
 					<a
 						href={`${paypalMeBase}/${tier.amount}GBP`}
+						data-track="sponsor_click"
+						data-track-tier={tier.key}
+						data-track-value={tier.amount}
 						target="_blank"
 						rel="noopener noreferrer"
 						class={`flex flex-col items-center min-w-0 px-1.5 py-2 sm:px-3 sm:py-3 rounded-xl border-2 text-white text-center no-underline transition-colors ${tier.classes}`}
@@ -143,6 +167,7 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 			<p class="text-sm text-gray-400 mb-2">…or</p>
 			<a
 				href={colouringBookUrl}
+				data-track="book_click"
 				target="_blank"
 				rel="noopener noreferrer"
 				class="flex items-center gap-4 max-w-[26rem] mx-auto mb-4 p-3 rounded-xl border-2 border-red-400 text-white no-underline transition-colors hover:bg-red-400/15"

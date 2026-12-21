@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import Analytics from '../components/Analytics.astro';
 ---
 
 <!DOCTYPE html>
@@ -10,6 +11,7 @@ import '../styles/global.css';
 		<meta name="robots" content="noindex, nofollow" />
 		<title>Hot Dog Admin</title>
 		<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+		<Analytics banner={false} />
 		<style>
 			#map { height: 260px; border-radius: 8px; }
 			.field { width: 100%; background: #2a2a2a; border: 1px solid #444; border-radius: 8px; padding: 0.7rem; color: #fff; font-size: 16px; }
@@ -35,15 +37,6 @@ import '../styles/global.css';
 			<input id="token" type="password" class="field" placeholder="password..." autocomplete="off" />
 			<button id="loginBtn" class="btn w-full">Log in</button>
 			<p id="loginMsg" class="text-red-400 text-sm"></p>
-			<details class="text-xs text-gray-400">
-				<summary class="cursor-pointer">Which password?</summary>
-				<p class="mt-2 leading-relaxed">
-					A GitHub <strong>fine-grained</strong> personal access token (starts <code>github_pat_</code>):
-					GitHub → Settings → Developer settings → Fine-grained tokens. Limit it to the
-					<code>richardgill.net</code> repository only, with <strong>Contents: Read and write</strong>,
-					and give it an expiry date. It's saved on this device until you log out.
-				</p>
-			</details>
 		</section>
 
 		<!-- Upload form -->
@@ -54,7 +47,7 @@ import '../styles/global.css';
 			</div>
 			<p id="tokenWarn" class="hidden text-sm bg-yellow-900/40 border border-yellow-600 text-yellow-200 rounded-lg p-3">
 				⚠️ You're using a <strong>classic</strong> GitHub token, which can usually change <em>all</em> your repositories.
-				Safer: create a fine-grained token for just this site (see "Which password?" on the login screen), then log out and back in with it.
+				Safer: create a fine-grained token for just this site (Contents: Read and write), then log out and back in with it.
 			</p>
 
 			<label class="block">
@@ -160,6 +153,7 @@ import '../styles/global.css';
 			import L from 'leaflet';
 			import 'leaflet/dist/leaflet.css';
 			import exifr from 'exifr';
+			import { trackEvent } from '../scripts/analytics.js';
 
 			const OWNER = 'richard-gill';
 			const REPO = 'richardgill.net';
@@ -649,6 +643,7 @@ import '../styles/global.css';
 						body: JSON.stringify({ sha: commit.sha }),
 					});
 
+					trackEvent('hotdog_submitted', { hot_dog: title, country: $('country').value.trim() });
 					status(`✅ Published "${title}" as ${name}.\nThe site will update in a minute or two once the deploy finishes.`);
 					$('photo').value = '';
 					$('title').value = '';
