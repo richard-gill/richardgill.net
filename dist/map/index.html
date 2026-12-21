@@ -1,4 +1,51 @@
-<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><title>Hot Dog World Tour - Interactive Map</title><meta http-equiv="content-language" content="en-GB"><link rel="canonical" href="https://www.richardgill.net/map"><!-- Share previews --><meta property="og:type" content="website"><meta property="og:site_name" content="Richard Gill's Hot Dog World Tour"><meta property="og:locale" content="en_GB"><meta property="og:title" content="Hot Dog World Tour - Interactive Map"><meta property="og:description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><meta property="og:url" content="https://www.richardgill.net/map"><meta property="og:image" content="https://www.richardgill.net/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Richard Gill's Hot Dog World Tour"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Hot Dog World Tour - Interactive Map"><meta name="twitter:description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><meta name="twitter:image" content="https://www.richardgill.net/share.jpg"><meta name="twitter:image:alt" content="Richard Gill's Hot Dog World Tour"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="sitemap" href="/sitemap-index.xml"><style>.leaflet-cluster-anim .leaflet-marker-icon,.leaflet-cluster-anim .leaflet-marker-shadow{transition:transform .3s ease-out,opacity .3s ease-in}.leaflet-cluster-spider-leg{transition:stroke-dashoffset .3s ease-out,stroke-opacity .3s ease-in}
+<!DOCTYPE html><html lang="en"> <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><title>Hot Dog World Tour - Interactive Map</title><meta http-equiv="content-language" content="en-GB"><link rel="canonical" href="https://www.richardgill.net/map"><!-- Share previews --><meta property="og:type" content="website"><meta property="og:site_name" content="Richard Gill's Hot Dog World Tour"><meta property="og:locale" content="en_GB"><meta property="og:title" content="Hot Dog World Tour - Interactive Map"><meta property="og:description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><meta property="og:url" content="https://www.richardgill.net/map"><meta property="og:image" content="https://www.richardgill.net/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Richard Gill's Hot Dog World Tour"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Hot Dog World Tour - Interactive Map"><meta name="twitter:description" content="View the interactive map of all hot dog locations from Richard Gill's world tour."><meta name="twitter:image" content="https://www.richardgill.net/share.jpg"><meta name="twitter:image:alt" content="Richard Gill's Hot Dog World Tour"><link rel="shortcut icon" href="/favicon.ico"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="sitemap" href="/sitemap-index.xml"><script>(function(){const id = "G-FRT4XXSSGZ";
+
+			window.dataLayer = window.dataLayer || [];
+			function gtag() { dataLayer.push(arguments); }
+			window.gtag = gtag;
+			let choice = null;
+			try { choice = localStorage.getItem('analytics-consent'); } catch {}
+			gtag('consent', 'default', {
+				ad_storage: 'denied',
+				ad_user_data: 'denied',
+				ad_personalization: 'denied',
+				analytics_storage: choice === 'granted' ? 'granted' : 'denied',
+			});
+			gtag('js', new Date());
+			gtag('config', id);
+			window.trackEvent = (name, params = {}) => gtag('event', name, params);
+
+			document.addEventListener('click', (e) => {
+				const el = e.target.closest?.('[data-track]');
+				if (!el) return;
+				const params = {};
+				for (const [k, v] of Object.entries(el.dataset)) {
+					if (k.startsWith('track') && k !== 'track') {
+						params[k.slice(5).replace(/^./, (c) => c.toLowerCase()).replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)] = v;
+					}
+				}
+				// beacon transport so the event still sends when the link opens a new page
+				window.trackEvent(el.dataset.track, { ...params, transport_type: 'beacon' });
+			});
+		})();</script><script async src="https://www.googletagmanager.com/gtag/js?id=G-FRT4XXSSGZ"></script><div id="consent-banner" hidden role="region" aria-label="Cookie choice" class="fixed bottom-3 inset-x-3 z-[2000] mx-auto max-w-md rounded-xl border border-gray-700 bg-[#222]/95 backdrop-blur p-4 text-sm text-gray-200 shadow-xl"><p class="mb-3">
+Can I use analytics cookies to see which hot dogs people like? No ads, nothing sold.
+</p><div class="flex gap-2 justify-end"><button type="button" data-consent="denied" class="px-3 py-1.5 rounded-lg border border-gray-500 hover:bg-white/10">No thanks</button><button type="button" data-consent="granted" class="px-3 py-1.5 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-600">Accept</button></div></div>
+			<script>
+				(() => {
+					const banner = document.getElementById('consent-banner');
+					let choice = null;
+					try { choice = localStorage.getItem('analytics-consent'); } catch {}
+					if (choice) return;
+					banner.hidden = false;
+					banner.addEventListener('click', (e) => {
+						const value = e.target.closest('[data-consent]')?.dataset.consent;
+						if (!value) return;
+						try { localStorage.setItem('analytics-consent', value); } catch {}
+						window.gtag('consent', 'update', { analytics_storage: value });
+						banner.remove();
+					});
+				})();
+			</script><style>.leaflet-cluster-anim .leaflet-marker-icon,.leaflet-cluster-anim .leaflet-marker-shadow{transition:transform .3s ease-out,opacity .3s ease-in}.leaflet-cluster-spider-leg{transition:stroke-dashoffset .3s ease-out,stroke-opacity .3s ease-in}
 </style>
 <link rel="stylesheet" href="/_astro/leaflet.Dgihpmma.css">
 <link rel="stylesheet" href="/_astro/aboutme.DT9naQD_.css">
