@@ -1,0 +1,39 @@
+---
+// The Gill-O-Meter score card for one hot dog: a bar per category and the overall Wiener Score.
+import { CATEGORIES, formatScore } from '../data/gillometer.js';
+
+interface Props {
+	scores: Record<string, number>;
+	overall: number;
+	verdict: string;
+	/** Heading level for the card title. */
+	headingLevel?: 2 | 3;
+}
+const { scores, overall, verdict, headingLevel = 2 } = Astro.props;
+const Heading = `h${headingLevel}`;
+const rows = CATEGORIES.filter((c) => scores[c.key] != null);
+---
+
+<section class="bg-[#242424] rounded-xl p-4 sm:p-5" aria-label="Gill-O-Meter score">
+	<Heading class="text-lg font-black mb-3">🌭 The Gill-O-Meter</Heading>
+	<dl class="space-y-3">
+		{rows.map((c) => (
+			<div>
+				<div class="flex justify-between items-baseline text-sm mb-1">
+					<dt class="text-gray-300"><span aria-hidden="true">{c.emoji} </span>{c.label}</dt>
+					<dd class="font-semibold text-white">{scores[c.key]}<span class="text-gray-400 font-normal">/10</span></dd>
+				</div>
+				<div class="h-2 rounded-full bg-red-950 overflow-hidden" aria-hidden="true">
+					<div class="h-full rounded-full bg-red-400" style={`width: ${scores[c.key] * 10}%`}></div>
+				</div>
+			</div>
+		))}
+	</dl>
+	<div class="mt-4 pt-4 border-t border-gray-700 flex items-center justify-between gap-3">
+		<div>
+			<p class="text-sm text-gray-400">Overall Wiener Score</p>
+			<p class="text-4xl font-semibold text-white leading-tight">{formatScore(overall)}<span class="text-lg text-gray-400 font-normal"> / 10</span></p>
+		</div>
+		<p class="text-lg font-black text-red-400 text-right">{verdict}</p>
+	</div>
+</section>

@@ -1,12 +1,66 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogImages } from '../data/hotdogImages.js';
-import { hotdogByFile, hotdogs, countries, imagePath, SITE_NAME } from '../data/hotdogs.js';
+import { hotdogs, countries, imagePath, formatDate, inCountry, SITE_NAME } from '../data/hotdogs.js';
+import { formatScore } from '../data/gillometer.js';
 
-// Every card in the gallery; the real hot dogs link to their own page.
-const galleryItems = hotdogImages.map((img) => ({ ...img, url: hotdogByFile[img.file]?.url }));
 const starCount = (n) => Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
 const stars = (n) => '★'.repeat(starCount(n)) + '☆'.repeat(5 - starCount(n));
+// How a hot dog's rating shows: its Gill-O-Meter score if it has one, else its old stars.
+const badge = (h) => {
+	if (h.overall != null) {
+		return { text: `🌭 ${formatScore(h.overall)}/10`, verdict: h.verdict, label: `Wiener Score ${formatScore(h.overall)} out of 10, ${h.verdict}`, stars: false };
+	}
+	const n = starCount(h.rating);
+	return n ? { text: stars(n), verdict: '', label: `Rated ${n} out of 5`, stars: true } : null;
+};
+const yearOf = (h) => (/^\d{4}/.test(h.date || '') ? h.date.slice(0, 4) : '');
+
+// Newest first; undated hot dogs go last, in the order they were added.
+const byNewest = (a, b) => (b.date || '').localeCompare(a.date || '');
+const sorted = [...hotdogs].sort((a, b) => (!a.date !== !b.date ? (a.date ? -1 : 1) : byNewest(a, b)));
+const whereNext = hotdogImages.find((img) => img.file === 'wherenext.webp');
+
+// Every card in the gallery, in default (newest) order; "Where Next?" closes the list.
+const galleryItems = [...sorted, ...(whereNext ? [{ ...whereNext, url: undefined }] : [])].map((h, index) => ({
+	...h,
+	index,
+	year: yearOf(h),
+	when: formatDate(h.date),
+	score: h.score10 ?? 0, // out of 10, for the filter and "Highest rated" sort
+	badge: badge(h),
+}));
+
+// Headline numbers.
+const total = hotdogs.length;
+const countryCount = countries.length;
+const firstYear = hotdogs.map(yearOf).filter(Boolean).sort()[0];
+const latest = sorted.find((h) => h.date);
+const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250];
+const nextMilestone = MILESTONES.find((m) => m > total) ?? Math.ceil((total + 1) / 50) * 50;
+const toGo = nextMilestone - total;
+const progress = Math.round((total / nextMilestone) * 100);
+
+// Filter choices.
+const countryOptions = [...countries].sort((a, b) => a.name.localeCompare(b.name));
+const years = [...new Set(hotdogs.map(yearOf).filter(Boolean))].sort().reverse();
+const hasUndated = hotdogs.some((h) => !yearOf(h));
+
+// "Hot dog of the day": picked from the date so everyone sees the same one, and it
+// changes daily without a rebuild (the script below repeats this in the browser).
+// Never the latest hot dog, which already has its own spotlight.
+const dailyPool = hotdogs.filter((h) => h !== latest);
+const dayHash = (day) => [...day].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+const pickDaily = (day) => dailyPool[Math.abs(dayHash(day)) % dailyPool.length];
+const daily = pickDaily(new Date().toISOString().slice(0, 10));
+const spotlightData = dailyPool.map((h) => ({
+	url: h.url,
+	title: h.title,
+	img: imagePath(h.file, 'thumbs/sm'),
+	meta: [h.country, formatDate(h.date)].filter(Boolean).join(' · '),
+	badge: badge(h),
+	description: h.description,
+}));
 
 const site = Astro.site;
 const abs = (p) => new URL(p, site).toString();
@@ -29,9 +83,9 @@ const jsonLd = [
 		'@type': 'ImageGallery',
 		name: SITE_NAME,
 		url: abs('/'),
-		description: `${hotdogs.length} hot dogs eaten in ${countries.length} countries.`,
+		description: `${total} hot dogs eaten in ${countryCount} countries.`,
 		author: { '@type': 'Person', name: 'Richard Gill' },
-		hasPart: hotdogs.map((h) => ({
+		hasPart: sorted.map((h) => ({
 			'@type': 'ImageObject',
 			name: h.title,
 			contentUrl: abs(imagePath(h.file)),
@@ -41,21 +95,18 @@ const jsonLd = [
 	},
 ];
 
-// Most recent dated hot dog (YYYY-MM-DD strings sort chronologically).
-const lastHotdogDate = hotdogImages
-	.map((img) => img.date)
-	.filter(Boolean)
-	.sort()
-	.at(-1);
+const selectClass =
+	'bg-[#2a2a2a] border border-gray-600 rounded-lg px-3 py-2 text-sm text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400';
 ---
 
 <BaseLayout
 	logo={false}
 	jsonLd={jsonLd}
 	title="Richard Gill's Hot Dog World Tour"
-	description="Join Richard Gill on a Hot Dog World Tour! A photo gallery of hot dogs enjoyed in cities around the world, from Las Vegas to Berlin, Barcelona to Iceland."
+	description={`Join Richard Gill on a Hot Dog World Tour! ${total} hot dogs in ${countryCount} countries, from Las Vegas to Berlin, Barcelona to Iceland. Eating my way around the world since ${firstYear}.`}
 >
-	<header class="text-center mb-8">
+	<!-- Hero -->
+	<header class="text-center mb-8 max-w-3xl mx-auto">
 		<img
 			src="/images/thumbs/hotdoglogo.webp"
 			alt="Richard Gill's Hot Dog World Tour"
@@ -63,65 +114,107 @@ const lastHotdogDate = hotdogImages
 			height="412"
 			class="max-w-[200px] w-[200px] h-auto mx-auto mb-4"
 		/>
-		<h1 class="text-2xl md:text-3xl font-black mb-3">Hot dogs from around the world</h1>
+		<h1 class="text-3xl md:text-5xl font-black leading-tight mb-3">Hot dogs from around the world</h1>
 		<p class="max-w-[600px] mx-auto text-lg leading-relaxed text-gray-300">
 			I love Hot Dogs! I hope you enjoy looking at my Hot Dogs from around the world as much as I have enjoyed
 			traveling and eating them.
 		</p>
-		{lastHotdogDate && (
-			<p class="mt-4 text-gray-400" id="days-since" data-date={lastHotdogDate}>
-				<span id="days-since-count" class="text-3xl font-bold text-red-400 align-middle">–</span>
-				<span id="days-since-label" class="ml-1">days since my last hot dog 🌭</span>
+		{latest && (
+			<p class="mt-4 text-gray-400" data-days-since={latest.date}>
+				<span data-days-count class="text-3xl font-bold text-red-400 align-middle">–</span>
+				<span data-days-label="since my last hot dog 🌭" class="ml-1">days since my last hot dog 🌭</span>
 			</p>
 		)}
+
 	</header>
 
-	<script>
-		// Computed in the browser so the count stays current on a static site.
-		const el = document.getElementById('days-since');
-		if (el) {
-			const [y, m, d] = el.dataset.date.split('-').map(Number);
-			const last = new Date(y, (m || 1) - 1, d || 1); // month-only or year-only dates count from the 1st
-			const now = new Date();
-			const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-			const days = Math.max(0, Math.round((today - last) / 86400000));
-			document.getElementById('days-since-count').textContent = days;
-			document.getElementById('days-since-label').textContent =
-				`${days === 1 ? 'day' : 'days'} since my last hot dog 🌭`;
-		}
-	</script>
-
 	<main class="mb-8">
-		<h2 class="sr-only">Hot dog gallery</h2>
+		<h2 class="text-2xl md:text-3xl font-bold mb-4 text-center">All {total} hot dogs</h2>
+
+		<!-- Filters -->
+		<form id="filters" class="flex flex-wrap items-end justify-center gap-3 mb-3" aria-label="Filter and sort hot dogs" onsubmit="return false">
+			<label class="flex flex-col text-xs text-gray-400 gap-1">
+				Country
+				<select name="country" class={selectClass}>
+					<option value="">All countries</option>
+					{countryOptions.map((c) => <option value={c.slug}>{c.name} ({c.hotdogs.length})</option>)}
+				</select>
+			</label>
+			<label class="flex flex-col text-xs text-gray-400 gap-1">
+				Year
+				<select name="year" class={selectClass}>
+					<option value="">All years</option>
+					{years.map((y) => <option value={y}>{y}</option>)}
+					{hasUndated && <option value="unknown">Date unknown</option>}
+				</select>
+			</label>
+			<label class="flex flex-col text-xs text-gray-400 gap-1">
+				Rating
+				<select name="rating" class={selectClass}>
+					<option value="">Any rating</option>
+					<option value="8">8+ out of 10 (Top Dog)</option>
+					<option value="6">6+ out of 10</option>
+					<option value="4">4+ out of 10</option>
+				</select>
+			</label>
+			<label class="flex flex-col text-xs text-gray-400 gap-1">
+				Sort
+				<select name="sort" class={selectClass}>
+					<option value="newest">Newest first</option>
+					<option value="oldest">Oldest first</option>
+					<option value="rated">Highest rated</option>
+				</select>
+			</label>
+			<button type="button" id="random-btn" data-track="random_hotdog" class="px-4 py-2 rounded-lg bg-[#2a2a2a] border border-gray-600 text-sm font-semibold hover:border-red-400 hover:bg-red-400/10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
+				🎲 Random hot dog
+			</button>
+		</form>
+		<p class="text-center text-sm text-gray-400 mb-6" aria-live="polite">
+			<span id="result-count">Showing all {total} hot dogs</span>
+			<button type="button" id="clear-filters" hidden class="ml-2 text-red-400 underline hover:text-red-300">Clear filters</button>
+		</p>
+		<p id="no-results" hidden class="text-center text-gray-300 py-10">No hot dogs match those filters yet. Maybe that's the next trip!</p>
+
 		<div class="masonry" id="gallery">
-			{galleryItems.map((item, index) => {
+			{galleryItems.map((item) => {
 				const Tag = item.url ? 'a' : 'button';
 				return (
 					<Tag
 						href={item.url}
 						type={item.url ? undefined : 'button'}
-						class="gallery-item masonry-item mb-4 relative block w-full overflow-hidden rounded bg-[#2a2a2a] text-left cursor-pointer"
-						data-index={index}
-						aria-label={item.url ? undefined : item.title}
+						class="gallery-item masonry-item mb-5 w-full text-left cursor-pointer rounded no-underline text-white"
+						data-index={item.index}
+						data-country={item.countrySlug ?? ''}
+						data-year={item.url ? item.year || 'unknown' : ''}
+						data-rating={item.score}
+						data-date={item.date || ''}
+						data-extra={item.url ? undefined : 'true'}
 					>
-						<img
-							src={imagePath(item.file, 'thumbs')}
-							srcset={`${imagePath(item.file, 'thumbs/sm')} 500w, ${imagePath(item.file, 'thumbs')} 800w`}
-							sizes="(max-width: 500px) 100vw, (max-width: 900px) 50vw, 33vw"
-							alt={item.url ? `${item.title}: ${item.description}` : ''}
-							width={item.width}
-							height={item.height}
-							loading={index < 6 ? 'eager' : 'lazy'}
-							fetchpriority={index < 3 ? 'high' : undefined}
-							decoding="async"
-							class="w-full h-auto block rounded transition-transform duration-300"
-						/>
-						<div class="overlay" aria-hidden="true">
-							<h3>{item.title}</h3>
-							{starCount(item.rating) > 0 && <p class="text-yellow-400">{stars(item.rating)}</p>}
-							<p>{item.description}</p>
-							{item.boughtBy && <p class="text-red-300">🌭 Bought by {item.boughtBy}</p>}
-						</div>
+						<span class="block overflow-hidden rounded bg-[#2a2a2a]">
+							<img
+								src={imagePath(item.file, 'thumbs')}
+								srcset={`${imagePath(item.file, 'thumbs/sm')} 500w, ${imagePath(item.file, 'thumbs')} 800w`}
+								sizes="(max-width: 500px) 100vw, (max-width: 900px) 50vw, 33vw"
+								alt={item.url ? `${item.title}: ${item.description}` : item.title}
+								width={item.width}
+								height={item.height}
+								loading={item.index < 6 ? 'eager' : 'lazy'}
+								fetchpriority={item.index < 3 ? 'high' : undefined}
+								decoding="async"
+								class="w-full h-auto block transition-transform duration-300"
+							/>
+						</span>
+						<span class="block pt-2 px-0.5">
+							<span class="block font-semibold leading-snug">{item.title}</span>
+							{item.url && (
+								<span class="flex flex-wrap items-center gap-x-2 text-sm text-gray-400">
+									<span>📍 {item.country}{item.year && ` · ${item.year}`}</span>
+									{item.badge && (
+										<span class={item.badge.stars ? 'text-yellow-400' : 'font-semibold text-red-300'}><span aria-hidden="true">{item.badge.text}</span><span class="sr-only">{item.badge.label}</span></span>
+									)}
+								</span>
+							)}
+						</span>
 					</Tag>
 				);
 			})}
@@ -147,9 +240,10 @@ const lastHotdogDate = hotdogImages
 			<div class="flex flex-col items-center max-w-[90vw] max-h-[80vh]">
 				<img id="lightbox-img" alt="" class="max-w-[90vw] max-h-[70vh] object-contain rounded" />
 				<div class="text-center mt-4 max-w-[600px]">
-					<h2 id="lightbox-title" class="text-2xl mb-2"></h2>
+					<h2 id="lightbox-title" class="text-2xl mb-1"></h2>
+					<p id="lightbox-meta" class="text-gray-400 mb-1"></p>
 					<p id="lightbox-rating" class="text-2xl text-yellow-400 mb-2 tracking-wider"></p>
-					<p id="lightbox-desc" class="text-lg text-gray-400 leading-relaxed"></p>
+					<p id="lightbox-desc" class="text-lg text-gray-300 leading-relaxed"></p>
 					<p id="lightbox-bought" class="text-red-300 mt-2"></p>
 					<a id="lightbox-link" href="/" class="inline-block mt-3 text-red-400 hover:underline">View this hot dog's page ›</a>
 				</div>
@@ -158,47 +252,255 @@ const lastHotdogDate = hotdogImages
 		</div>
 	</main>
 
-	<script define:vars={{ images: galleryItems }}>
-		const hotdogImages = images;
+	<section id="tour" aria-label="The tour" class="mt-14 pt-10 border-t border-gray-800">
+		<div class="text-center mb-10 max-w-3xl mx-auto">
+			<h2 class="text-2xl md:text-3xl font-black leading-tight mb-2">
+				<span aria-hidden="true">🌭 </span>One Man. One Mission. One Hot Dog at a Time.
+			</h2>
+			<p class="text-lg text-gray-300 mb-6">Eating my way around the world since {firstYear}.</p>
+			<div class="flex flex-wrap justify-center gap-3">
+				<a href="/map" class="px-5 py-2.5 rounded-xl bg-red-500 text-white font-semibold no-underline hover:bg-red-600 transition-colors">🗺️ Explore the tour</a>
+				<a href="/hotornot" class="px-5 py-2.5 rounded-xl border-2 border-red-400 text-white font-semibold no-underline hover:bg-red-400/15 transition-colors">🔥 Rate my hot dogs</a>
+			</div>
+		</div>
 
+
+		<script>
+			// Computed in the browser so the count stays current on a static site.
+			// Fills every days-since counter on the page (top of the page and the stats tile).
+			const el = document.querySelector('[data-days-since]');
+			if (el?.dataset.daysSince) {
+				const [y, m, d] = el.dataset.daysSince.split('-').map(Number);
+				const last = new Date(y, (m || 1) - 1, d || 1); // month-only or year-only dates count from the 1st
+				const now = new Date();
+				const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+				const days = Math.max(0, Math.round((today - last) / 86400000));
+				for (const n of document.querySelectorAll('[data-days-count]')) n.textContent = days;
+				for (const l of document.querySelectorAll('[data-days-label]')) {
+					const word = days === 1 ? 'day' : 'days';
+					const lead = 'daysCap' in l.dataset ? word[0].toUpperCase() + word.slice(1) : word;
+					l.textContent = `${lead} ${l.dataset.daysLabel}`;
+				}
+			}
+		</script>
+
+		<!-- Spotlights -->
+		<section aria-label="Spotlight" class="grid md:grid-cols-2 gap-4 max-w-5xl mx-auto mb-10">
+			{latest && (
+				<a href={latest.url} class="spotlight flex gap-4 bg-[#242424] rounded-xl overflow-hidden no-underline text-white hover:bg-[#2e2e2e] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
+					<img src={imagePath(latest.file, 'thumbs/sm')} alt="" width="160" height="160" class="w-32 sm:w-40 aspect-square object-cover shrink-0" />
+					<div class="py-3 pr-3 min-w-0">
+						<p class="text-xs uppercase tracking-wider text-red-400 font-semibold mb-1">🆕 Latest hot dog</p>
+						<h3 class="text-lg font-bold leading-snug">{latest.title}</h3>
+						<p class="text-sm text-gray-400">{[latest.country, formatDate(latest.date)].filter(Boolean).join(' · ')}</p>
+						{badge(latest) && (
+							<p class={`text-sm ${badge(latest).stars ? 'text-yellow-400' : 'font-semibold text-red-300'}`}><span aria-hidden="true">{badge(latest).text}{badge(latest).verdict && ` · ${badge(latest).verdict}`}</span><span class="sr-only">{badge(latest).label}</span></p>
+						)}
+						<p class="text-sm text-gray-300 line-clamp-2 mt-1">{latest.description}</p>
+					</div>
+				</a>
+			)}
+			<a id="daily" href={daily.url} class="spotlight flex gap-4 bg-[#242424] rounded-xl overflow-hidden no-underline text-white hover:bg-[#2e2e2e] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
+				<img data-daily="img" src={imagePath(daily.file, 'thumbs/sm')} alt="" width="160" height="160" class="w-32 sm:w-40 aspect-square object-cover shrink-0" />
+				<div class="py-3 pr-3 min-w-0">
+					<p class="text-xs uppercase tracking-wider text-yellow-400 font-semibold mb-1">⭐ Hot dog of the day</p>
+					<h3 class="text-lg font-bold leading-snug" data-daily="title">{daily.title}</h3>
+					<p class="text-sm text-gray-400" data-daily="meta">{[daily.country, formatDate(daily.date)].filter(Boolean).join(' · ')}</p>
+					<p class={`text-sm ${badge(daily)?.stars === false ? 'font-semibold text-red-300' : 'text-yellow-400'}`} data-daily="rating">
+						{badge(daily) && <><span aria-hidden="true">{badge(daily).text}{badge(daily).verdict && ` · ${badge(daily).verdict}`}</span><span class="sr-only">{badge(daily).label}</span></>}
+					</p>
+					<p class="text-sm text-gray-300 line-clamp-2 mt-1" data-daily="description">{daily.description}</p>
+				</div>
+			</a>
+		</section>
+
+		<section aria-label="The tour in numbers" class="max-w-3xl mx-auto mb-10 text-center">
+			<dl class="grid grid-cols-3 gap-3 mb-5">
+				<div class="bg-[#242424] rounded-xl p-3 sm:p-4">
+					<dt class="text-xs sm:text-sm text-gray-400">Hot dogs</dt>
+					<dd class="text-3xl sm:text-5xl font-semibold text-white">{total}</dd>
+				</div>
+				<div class="bg-[#242424] rounded-xl p-3 sm:p-4">
+					<dt class="text-xs sm:text-sm text-gray-400">Countries</dt>
+					<dd class="text-3xl sm:text-5xl font-semibold">
+						<a href="/countries" class="text-white no-underline hover:text-red-400 transition-colors" aria-label={`${countryCount} countries: see them all`}>{countryCount}</a>
+					</dd>
+				</div>
+				<div class="bg-[#242424] rounded-xl p-3 sm:p-4">
+					<dt class="text-xs sm:text-sm text-gray-400" data-days-label="since last dog" data-days-cap>Days since last dog</dt>
+					<dd class="text-3xl sm:text-5xl font-semibold text-white" data-days-count>–</dd>
+				</div>
+			</dl>
+
+			<div class="bg-[#242424] rounded-xl p-4 text-left">
+				<div class="flex justify-between items-baseline gap-3 mb-2">
+					<p class="font-semibold">Next milestone: {nextMilestone} hot dogs</p>
+					<p class="text-sm text-gray-300">{toGo === 1 ? 'Just 1 to go!' : `Just ${toGo} to go!`}</p>
+				</div>
+				<div
+					class="h-2 rounded-full bg-red-950 overflow-hidden"
+					role="progressbar"
+					aria-label={`Progress to ${nextMilestone} hot dogs`}
+					aria-valuemin="0"
+					aria-valuemax={nextMilestone}
+					aria-valuenow={total}
+					aria-valuetext={`${total} of ${nextMilestone} (${progress}%)`}
+				>
+					<div class="h-full rounded-full bg-red-400" style={`width: ${progress}%`}></div>
+				</div>
+				<p class="mt-1 text-right text-xs text-gray-400">{total} of {nextMilestone} · {progress}%</p>
+			</div>
+		</section>
+
+		<script define:vars={{ pool: spotlightData }}>
+			// Same pick as the build, but for the visitor's today, so it changes daily without a rebuild.
+			const day = new Date().toISOString().slice(0, 10);
+			const hash = [...day].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7);
+			const dog = pool[Math.abs(hash) % pool.length];
+			const card = document.getElementById('daily');
+			if (dog && card.getAttribute('href') !== dog.url) {
+				const part = (k) => card.querySelector(`[data-daily="${k}"]`);
+				card.href = dog.url;
+				part('img').src = dog.img;
+				part('title').textContent = dog.title;
+				part('meta').textContent = dog.meta;
+				part('description').textContent = dog.description;
+				const r = part('rating');
+				r.textContent = '';
+				r.className = `text-sm ${dog.badge?.stars === false ? 'font-semibold text-red-300' : 'text-yellow-400'}`;
+				if (dog.badge) {
+					const s = document.createElement('span');
+					s.setAttribute('aria-hidden', 'true');
+					s.textContent = dog.badge.text + (dog.badge.verdict ? ` · ${dog.badge.verdict}` : '');
+					const sr = document.createElement('span');
+					sr.className = 'sr-only';
+					sr.textContent = dog.badge.label;
+					r.append(s, sr);
+				}
+			}
+		</script>
+	</section>
+
+
+	<script define:vars={{ images: galleryItems, total }}>
 		const gallery = document.getElementById('gallery');
-		const lightbox = document.getElementById('lightbox');
-		const lightboxImg = document.getElementById('lightbox-img');
-		const lightboxTitle = document.getElementById('lightbox-title');
-		const lightboxDesc = document.getElementById('lightbox-desc');
-		const lightboxRating = document.getElementById('lightbox-rating');
-		const lightboxBought = document.getElementById('lightbox-bought');
-		const lightboxLink = document.getElementById('lightbox-link');
-		const lightboxCounter = document.getElementById('lightbox-counter');
-		const lightboxClose = document.getElementById('lightbox-close');
-		const lightboxPrev = document.getElementById('lightbox-prev');
-		const lightboxNext = document.getElementById('lightbox-next');
+		const form = document.getElementById('filters');
+		const items = [...gallery.querySelectorAll('.gallery-item')];
+		const resultCount = document.getElementById('result-count');
+		const clearBtn = document.getElementById('clear-filters');
+		const noResults = document.getElementById('no-results');
+		const FILTERS = ['country', 'year', 'rating', 'sort'];
 
-		const starCount = (n) => Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
-		const stars = (n) => {
-			const k = starCount(n);
-			return k ? '★'.repeat(k) + '☆'.repeat(5 - k) : '';
+		// ---------- filters & sorting ----------
+		const sorters = {
+			newest: (a, b) => (!a.dataset.date !== !b.dataset.date ? (a.dataset.date ? -1 : 1) : b.dataset.date.localeCompare(a.dataset.date)),
+			oldest: (a, b) => (!a.dataset.date !== !b.dataset.date ? (a.dataset.date ? -1 : 1) : a.dataset.date.localeCompare(b.dataset.date)),
+			rated: (a, b) => b.dataset.rating - a.dataset.rating || sorters.newest(a, b),
 		};
+		let visible = items;
 
-		let currentIndex = 0;
+		// ---------- masonry that reads left to right ----------
+		// CSS columns (the no-JS fallback) fill top to bottom, which scrambles a sorted list.
+		// Instead, a grid of small rows where each card spans enough rows for its height.
+		const ROW = 4; // px, matches grid-auto-rows below
+		const GAP = 20; // px between cards vertically
+		gallery.classList.remove('masonry');
+		gallery.classList.add('grid-masonry');
+		function layoutGrid() {
+			for (const el of items) {
+				if (el.hidden) continue;
+				el.style.gridRowEnd = 'span 1';
+			}
+			for (const el of items) {
+				if (el.hidden) continue;
+				el.style.gridRowEnd = `span ${Math.ceil((el.getBoundingClientRect().height + GAP) / ROW)}`;
+			}
+		}
+		let raf = 0;
+		const relayout = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(layoutGrid);
+		};
+		window.addEventListener('resize', relayout);
+		window.addEventListener('load', relayout);
+		document.fonts?.ready.then(relayout);
+		layoutGrid();
+
+		function applyFilters() {
+			const f = Object.fromEntries(FILTERS.map((k) => [k, form.elements[k].value]));
+			const filtering = Boolean(f.country || f.year || f.rating);
+			const order = [...items].sort((a, b) => {
+				// "Where Next?" always closes the list.
+				if (a.dataset.extra || b.dataset.extra) return a.dataset.extra ? 1 : -1;
+				return (sorters[f.sort] || sorters.newest)(a, b) || a.dataset.index - b.dataset.index;
+			});
+			let shown = 0;
+			for (const el of order) {
+				const match = el.dataset.extra
+					? !filtering && f.sort !== 'rated'
+					: (!f.country || el.dataset.country === f.country) &&
+					  (!f.year || el.dataset.year === f.year) &&
+					  (!f.rating || Number(el.dataset.rating) >= Number(f.rating));
+				el.hidden = !match;
+				if (match && !el.dataset.extra) shown++;
+				gallery.appendChild(el);
+			}
+			visible = order.filter((el) => !el.hidden);
+			layoutGrid();
+			resultCount.textContent = filtering
+				? `Showing ${shown} of ${total} hot dogs`
+				: `Showing all ${total} hot dogs`;
+			clearBtn.hidden = !filtering;
+			noResults.hidden = shown > 0;
+
+			// Keep the choice in the address bar so it can be shared or bookmarked.
+			const params = new URLSearchParams();
+			for (const k of FILTERS) if (f[k] && !(k === 'sort' && f[k] === 'newest')) params.set(k, f[k]);
+			const qs = params.toString();
+			history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+		}
+
+		// Restore filters from the address bar (e.g. /?country=france&sort=rated).
+		const initial = new URLSearchParams(location.search);
+		for (const k of FILTERS) {
+			const v = initial.get(k);
+			if (v && [...form.elements[k].options].some((o) => o.value === v)) form.elements[k].value = v;
+		}
+		form.addEventListener('change', applyFilters);
+		clearBtn.addEventListener('click', () => {
+			for (const k of ['country', 'year', 'rating']) form.elements[k].value = '';
+			applyFilters();
+			form.elements.country.focus();
+		});
+		if (FILTERS.some((k) => initial.get(k))) applyFilters();
+
+		// ---------- lightbox ----------
+		const lightbox = document.getElementById('lightbox');
+		const lb = (id) => document.getElementById(`lightbox-${id}`);
+		let position = 0; // index into `visible`
 		let opener = null;
 
-		// Plain click opens the lightbox; Ctrl/Cmd/middle-click still opens the page.
 		gallery.addEventListener('click', (e) => {
 			const item = e.target.closest('.gallery-item');
+			// Plain click opens the lightbox; Ctrl/Cmd/middle-click still opens the page.
 			if (!item || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
-			openLightbox(Number(item.dataset.index), item);
+			openLightbox(item);
 		});
 
-		function openLightbox(index, from) {
-			currentIndex = index;
-			opener = from;
+		document.getElementById('random-btn').addEventListener('click', () => {
+			const pool = visible.filter((el) => !el.dataset.extra);
+			if (pool.length) openLightbox(pool[Math.floor(Math.random() * pool.length)]);
+		});
+
+		function openLightbox(item) {
+			position = Math.max(0, visible.indexOf(item));
+			opener = item;
 			updateLightbox();
 			lightbox.classList.remove('hidden');
 			lightbox.classList.add('flex');
 			document.body.style.overflow = 'hidden';
-			lightboxClose.focus();
+			lb('close').focus();
 		}
 
 		function closeLightbox() {
@@ -209,34 +511,33 @@ const lastHotdogDate = hotdogImages
 		}
 
 		function updateLightbox() {
-			const img = hotdogImages[currentIndex];
-			lightboxImg.src = encodeURI(`/images/${img.file}`);
-			lightboxImg.alt = img.url ? `${img.title}: ${img.description}` : img.title;
-			lightboxTitle.textContent = img.title;
-			lightboxDesc.textContent = img.description;
-			lightboxBought.textContent = img.boughtBy ? `🌭 Bought by ${img.boughtBy}. Thank you!` : '';
-			lightboxRating.textContent = stars(img.rating);
-			if (starCount(img.rating)) lightboxRating.setAttribute('aria-label', `${starCount(img.rating)} out of 5 stars`);
-			else lightboxRating.removeAttribute('aria-label');
-			lightboxLink.hidden = !img.url;
-			if (img.url) lightboxLink.href = img.url;
-			lightboxCounter.textContent = `${currentIndex + 1} / ${hotdogImages.length}`;
-			opener = gallery.querySelector(`[data-index="${currentIndex}"]`) || opener;
+			const el = visible[position];
+			const img = images[Number(el.dataset.index)];
+			lb('img').src = encodeURI(`/images/${img.file}`);
+			lb('img').alt = img.url ? `${img.title}: ${img.description}` : img.title;
+			lb('title').textContent = img.title;
+			lb('meta').textContent = [img.country, img.when].filter(Boolean).join(' · ');
+			lb('desc').textContent = img.description;
+			lb('bought').textContent = img.boughtBy ? `🌭 Bought by ${img.boughtBy}. Thank you!` : '';
+			const b = img.badge;
+			lb('rating').textContent = b ? b.text + (b.verdict ? ` · ${b.verdict}` : '') : '';
+			lb('rating').className = `text-2xl mb-2 tracking-wider ${b && !b.stars ? 'font-semibold text-red-300' : 'text-yellow-400'}`;
+			if (b) lb('rating').setAttribute('aria-label', b.label);
+			else lb('rating').removeAttribute('aria-label');
+			lb('link').style.display = img.url ? '' : 'none';
+			if (img.url) lb('link').href = img.url;
+			lb('counter').textContent = `${position + 1} / ${visible.length}`;
+			opener = el;
 		}
 
-		function nextImage() {
-			currentIndex = (currentIndex + 1) % hotdogImages.length;
+		const step = (d) => {
+			position = (position + d + visible.length) % visible.length;
 			updateLightbox();
-		}
+		};
 
-		function prevImage() {
-			currentIndex = (currentIndex - 1 + hotdogImages.length) % hotdogImages.length;
-			updateLightbox();
-		}
-
-		lightboxClose.addEventListener('click', closeLightbox);
-		lightboxNext.addEventListener('click', nextImage);
-		lightboxPrev.addEventListener('click', prevImage);
+		lb('close').addEventListener('click', closeLightbox);
+		lb('next').addEventListener('click', () => step(1));
+		lb('prev').addEventListener('click', () => step(-1));
 		lightbox.addEventListener('click', (e) => {
 			if (e.target === lightbox) closeLightbox();
 		});
@@ -244,11 +545,11 @@ const lastHotdogDate = hotdogImages
 		document.addEventListener('keydown', (e) => {
 			if (lightbox.classList.contains('hidden')) return;
 			if (e.key === 'Escape') closeLightbox();
-			else if (e.key === 'ArrowRight') nextImage();
-			else if (e.key === 'ArrowLeft') prevImage();
+			else if (e.key === 'ArrowRight') step(1);
+			else if (e.key === 'ArrowLeft') step(-1);
 			else if (e.key === 'Tab') {
 				// Keep focus inside the dialog.
-				const focusable = [...lightbox.querySelectorAll('button, a[href]')].filter((el) => !el.hidden);
+				const focusable = [...lightbox.querySelectorAll('button, a[href]')].filter((el) => el.style.display !== 'none');
 				const first = focusable[0];
 				const last = focusable.at(-1);
 				if (e.shiftKey && document.activeElement === first) {
@@ -263,6 +564,35 @@ const lastHotdogDate = hotdogImages
 	</script>
 
 	<style is:global>
+		/* display set here, not with a utility class, so the hidden attribute still hides cards */
+		.gallery-item {
+			display: block;
+		}
+		.gallery-item[hidden] {
+			display: none;
+		}
+
+		.grid-masonry {
+			display: grid;
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-auto-rows: 4px;
+			column-gap: 1rem;
+			align-items: start;
+		}
+		.grid-masonry .gallery-item {
+			margin-bottom: 0;
+		}
+		@media (max-width: 900px) {
+			.grid-masonry {
+				grid-template-columns: repeat(2, minmax(0, 1fr));
+			}
+		}
+		@media (max-width: 500px) {
+			.grid-masonry {
+				grid-template-columns: minmax(0, 1fr);
+			}
+		}
+
 		.gallery-item:hover img,
 		.gallery-item:focus-visible img {
 			transform: scale(1.03);
@@ -271,35 +601,6 @@ const lastHotdogDate = hotdogImages
 		.gallery-item:focus-visible {
 			outline: 3px solid #f87171;
 			outline-offset: 3px;
-		}
-
-		.overlay {
-			position: absolute;
-			bottom: 0;
-			left: 0;
-			right: 0;
-			background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
-			padding: 2rem 0.75rem 0.75rem;
-			opacity: 0;
-			transition: opacity 0.3s ease;
-		}
-
-		.overlay h3 {
-			font-size: 0.95rem;
-			font-weight: 600;
-			color: #fff;
-			margin-bottom: 0.25rem;
-		}
-
-		.overlay p {
-			font-size: 0.8rem;
-			color: #ccc;
-			line-height: 1.4;
-		}
-
-		.gallery-item:hover .overlay,
-		.gallery-item:focus-visible .overlay {
-			opacity: 1;
 		}
 	</style>
 </BaseLayout>

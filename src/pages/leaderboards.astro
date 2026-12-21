@@ -1,0 +1,126 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { hotdogs, imagePath, SITE_NAME } from '../data/hotdogs.js';
+import { CATEGORIES, formatScore, verdict } from '../data/gillometer.js';
+
+const abs = (p) => new URL(p, Astro.site).toString();
+const scored = hotdogs.filter((h) => h.overall != null);
+const waiting = hotdogs.length - scored.length;
+
+const byOverall = [...scored].sort((a, b) => b.overall - a.overall || a.title.localeCompare(b.title));
+const overallBoard = byOverall.slice(0, 10);
+const categoryBoards = CATEGORIES.map((c) => ({
+	...c,
+	rows: scored
+		.filter((h) => h.scores[c.key] != null)
+		.sort((a, b) => b.scores[c.key] - a.scores[c.key] || b.overall - a.overall || a.title.localeCompare(b.title))
+		.slice(0, 5),
+}));
+
+// Standard competition ranking: equal scores share a place (1, 2, 2, 4).
+const ranks = (rows, value) => {
+	const out = [];
+	rows.forEach((r, i) => out.push(i > 0 && value(rows[i - 1]) === value(r) ? out[i - 1] : i + 1));
+	return out;
+};
+const overallRanks = ranks(overallBoard, (h) => h.overall);
+const medal = (rank) => ({ 1: '🥇', 2: '🥈', 3: '🥉' })[rank] ?? rank;
+
+const scale = [9, 8, 7, 6, 5, 4, 0].map((min) => ({ min, label: verdict(min) }));
+
+const title = 'Gill-O-Meter Leaderboards | Hot Dog World Tour';
+const description = scored.length
+	? `The best hot dogs on Richard Gill's Hot Dog World Tour, scored out of 10 for sausage, bun, toppings, value and experience. Current Top Dog: ${byOverall[0].title} (${formatScore(byOverall[0].overall)}/10).`
+	: "The Gill-O-Meter: every hot dog on Richard Gill's Hot Dog World Tour scored out of 10 for sausage, bun, toppings, value and experience.";
+
+const jsonLd = {
+	'@context': 'https://schema.org',
+	'@type': 'ItemList',
+	name: 'Gill-O-Meter leaderboard',
+	url: abs('/leaderboards'),
+	isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: abs('/') },
+	numberOfItems: overallBoard.length,
+	itemListElement: overallBoard.map((h, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(h.url), name: h.title })),
+};
+---
+
+<BaseLayout title={title} description={description} jsonLd={jsonLd}>
+	<main class="max-w-4xl mx-auto">
+		<header class="text-center mb-8">
+			<h1 class="text-3xl md:text-4xl font-black mb-2">🏆 Gill-O-Meter Leaderboards</h1>
+			<p class="text-gray-300 max-w-xl mx-auto">
+				Every hot dog scored out of 10 for sausage, bun, toppings, value for money, and location and experience.
+				The average is its Overall Wiener Score.
+			</p>
+			{waiting > 0 && scored.length > 0 && (
+				<p class="text-sm text-gray-400 mt-2">{scored.length} hot dog{scored.length === 1 ? '' : 's'} judged so far · {waiting} still waiting for the judge.</p>
+			)}
+		</header>
+
+		{scored.length === 0 ? (
+			<p class="bg-[#242424] rounded-xl p-6 text-center text-gray-300 mb-10">
+				⚖️ The judge is still out. All {hotdogs.length} hot dogs are waiting for their Gill-O-Meter scores, so check back soon!
+			</p>
+		) : (
+			<>
+				<section aria-labelledby="overall" class="mb-12">
+					<h2 id="overall" class="text-2xl font-bold mb-4">Overall Wiener Score</h2>
+					<ol class="space-y-2">
+						{overallBoard.map((h, i) => (
+							<li>
+								<a href={h.url} class="flex items-center gap-3 sm:gap-4 bg-[#242424] rounded-xl p-2 pr-4 no-underline text-white hover:bg-[#2e2e2e] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400">
+									<span class="w-8 text-center text-lg font-bold text-gray-300 shrink-0" aria-label={`Rank ${overallRanks[i]}`}>{medal(overallRanks[i])}</span>
+									<img src={imagePath(h.file, 'thumbs/sm')} alt="" width="56" height="56" loading="lazy" class="w-14 h-14 rounded-lg object-cover shrink-0" />
+									<span class="flex-1 min-w-0">
+										<span class="block font-semibold truncate">{h.title}</span>
+										<span class="block text-sm text-gray-400 truncate">{h.country} · {h.verdict}</span>
+									</span>
+									<span class="text-2xl font-semibold shrink-0">{formatScore(h.overall)}<span class="text-sm text-gray-400 font-normal">/10</span></span>
+								</a>
+							</li>
+						))}
+					</ol>
+				</section>
+
+				<section aria-labelledby="categories" class="mb-12">
+					<h2 id="categories" class="text-2xl font-bold mb-4">Category champions</h2>
+					<div class="grid sm:grid-cols-2 gap-4">
+						{categoryBoards.map((board) => {
+							const r = ranks(board.rows, (h) => h.scores[board.key]);
+							return (
+								<section class="bg-[#242424] rounded-xl p-4" aria-label={board.board}>
+									<h3 class="font-bold mb-3"><span aria-hidden="true">{board.emoji} </span>{board.board}</h3>
+									{board.rows.length === 0 ? (
+										<p class="text-sm text-gray-400">No scores yet.</p>
+									) : (
+										<ol class="space-y-2">
+											{board.rows.map((h, i) => (
+												<li class="flex items-center gap-3 text-sm">
+													<span class="w-6 text-center text-gray-300 shrink-0" aria-label={`Rank ${r[i]}`}>{medal(r[i])}</span>
+													<a href={h.url} class="flex-1 min-w-0 truncate text-white hover:text-red-400">{h.title}</a>
+													<span class="font-semibold shrink-0">{h.scores[board.key]}<span class="text-gray-400 font-normal">/10</span></span>
+												</li>
+											))}
+										</ol>
+									)}
+								</section>
+							);
+						})}
+					</div>
+				</section>
+			</>
+		)}
+
+		<section aria-labelledby="scale" class="mb-8">
+			<h2 id="scale" class="text-xl font-bold mb-3">The verdicts</h2>
+			<ul class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm">
+				{scale.map((s, i) => (
+					<li class="bg-[#242424] rounded-lg px-3 py-2">
+						<span class="block font-semibold text-red-400">{s.label}</span>
+						<span class="text-gray-400">{i === 0 ? '9 and up' : s.min === 0 ? 'Under 4' : `${s.min} to ${scale[i - 1].min - 0.1}`}</span>
+					</li>
+				))}
+			</ul>
+		</section>
+	</main>
+</BaseLayout>

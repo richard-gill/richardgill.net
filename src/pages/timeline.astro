@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogs } from '../data/hotdogs.js';
+import { formatScore } from '../data/gillometer.js';
 
 // Dates are 'YYYY-MM-DD', 'YYYY-MM' or just 'YYYY' (backfilled from memory).
 const DATE_RE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
@@ -60,7 +61,9 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 								<div class="py-2 pr-3 min-w-0">
 									<time datetime={dog.date} class="text-xs uppercase tracking-wide text-gray-400">{fmtDate(dog.date)}</time>
 									<h3 class="font-bold leading-snug">{dog.title}</h3>
-									{Number(dog.rating) > 0 && (
+									{dog.overall != null ? (
+										<div class="text-red-300 font-semibold text-sm" aria-label={`Wiener Score ${formatScore(dog.overall)} out of 10`}>🌭 {formatScore(dog.overall)}/10 · {dog.verdict}</div>
+									) : Number(dog.rating) > 0 && (
 										<div class="text-yellow-400 text-sm" aria-label={`${dog.rating} out of 5 stars`}>{stars(Number(dog.rating))}</div>
 									)}
 									<p class="text-sm text-gray-400 line-clamp-2">

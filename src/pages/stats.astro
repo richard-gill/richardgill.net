@@ -2,6 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogImages } from '../data/hotdogImages.js';
 import { hotdogsBought } from '../data/hotdogsBought.js';
+import { hotdogs } from '../data/hotdogs.js';
+import { formatScore } from '../data/gillometer.js';
 
 // Every real hot dog (skip the "Where Next?" placeholder).
 const dogs = hotdogImages.filter((h) => h.file !== 'wherenext.webp');
@@ -16,11 +18,11 @@ const byCountry = Object.entries(
 ).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 const maxCountry = byCountry[0]?.[1] || 1;
 
-// Ratings.
-const rated = dogs.filter((h) => Number(h.rating) > 0);
-const avgRating = rated.length ? rated.reduce((s, h) => s + Number(h.rating), 0) / rated.length : 0;
-const topScore = Math.max(0, ...rated.map((h) => Number(h.rating)));
-const topRated = rated.filter((h) => Number(h.rating) === topScore);
+// Ratings, out of 10: the Gill-O-Meter score, or old star ratings × 2 until a hot dog is scored.
+const rated = hotdogs.filter((h) => h.score10 != null);
+const avgRating = rated.length ? rated.reduce((s, h) => s + h.score10, 0) / rated.length : 0;
+const topScore = Math.max(0, ...rated.map((h) => h.score10));
+const topRated = rated.filter((h) => h.score10 === topScore);
 
 // Distances (great-circle, miles).
 const toRad = (d) => (d * Math.PI) / 180;
@@ -101,21 +103,22 @@ const imagesJson = JSON.stringify(dogs.map(({ file, title }) => ({ file, title }
 		<section aria-labelledby="ratings-heading">
 			<h2 id="ratings-heading" class="text-xl font-bold mb-3">My ratings</h2>
 			{rated.length === 0 ? (
-				<p class="text-gray-400">No star ratings yet.</p>
+				<p class="text-gray-400">No ratings yet.</p>
 			) : (
 				<div class="grid sm:grid-cols-2 gap-3">
 					<div class="bg-[#242424] rounded-xl p-4">
 						<div class="text-sm text-gray-400">Average rating</div>
-						<div class="text-3xl font-black text-yellow-400">{avgRating.toFixed(1)} <span class="text-lg">/ 5</span></div>
+						<div class="text-3xl font-black text-white">{avgRating.toFixed(1)} <span class="text-lg text-gray-400">/ 10</span></div>
 						<div class="text-sm text-gray-500">from {rated.length} rated hot dog{rated.length === 1 ? '' : 's'}</div>
 					</div>
 					<div class="bg-[#242424] rounded-xl p-4">
 						<div class="text-sm text-gray-400">My top-rated</div>
-						<div class="text-yellow-400 tracking-wider" aria-label={`${topScore} out of 5 stars`}>{stars(topScore)}</div>
-						<div class="font-semibold">{topRated.map((h) => h.title).join(', ')}</div>
+						<div class="text-3xl font-black text-white">{formatScore(topScore)} <span class="text-lg text-gray-400">/ 10</span></div>
+						<div class="font-semibold">{topRated.map((h, i) => <>{i > 0 && ', '}<a href={h.url} class="text-white hover:text-red-400">{h.title}</a></>)}</div>
 					</div>
 				</div>
 			)}
+			<p class="mt-3 text-sm"><a href="/leaderboards" class="text-red-400 hover:underline">🏆 Gill-O-Meter leaderboards ›</a></p>
 		</section>
 
 		<!-- Hot or Not leaders (live) -->

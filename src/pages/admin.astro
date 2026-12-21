@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import Analytics from '../components/Analytics.astro';
+import { CATEGORIES } from '../data/gillometer.js';
 ---
 
 <!DOCTYPE html>
@@ -81,14 +82,19 @@ import Analytics from '../components/Analytics.astro';
 				</span>
 			</label>
 
-			<div class="block">
-				<span class="text-sm text-gray-300">Rating <span class="text-gray-500">(optional)</span></span>
-				<div id="stars" class="flex gap-1 mt-1" role="radiogroup" aria-label="Rating">
-					{[1, 2, 3, 4, 5].map((n) => (
-						<button type="button" class="star" data-value={n} role="radio" aria-checked="false" aria-label={`${n} star${n > 1 ? 's' : ''}`}>★</button>
-					))}
-				</div>
-			</div>
+			<fieldset class="block space-y-2" id="newScores">
+				<legend class="text-sm text-gray-300 mb-1">🌭 Gill-O-Meter <span class="text-gray-500">(optional, out of 10; skip any you can't judge)</span></legend>
+				{CATEGORIES.map((c) => (
+					<label class="flex items-center justify-between gap-3">
+						<span class="text-sm">{c.emoji} {c.label}</span>
+						<select class="field !w-24 !p-2" data-score={c.key}>
+							<option value="">–</option>
+							{[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => <option value={n}>{n}</option>)}
+						</select>
+					</label>
+				))}
+				<p class="text-sm text-gray-300" id="newOverall"></p>
+			</fieldset>
 
 			<div class="space-y-2">
 				<span class="text-sm text-gray-300">Location</span>
@@ -147,6 +153,19 @@ import Analytics from '../components/Analytics.astro';
 				<button type="button" id="datesSave" class="btn w-full hidden">Save dates</button>
 				<p id="datesStatus" class="text-sm text-gray-300"></p>
 			</div>
+
+			<!-- Gill-O-Meter scores for existing hot dogs -->
+			<div class="border-t border-gray-700 pt-5 space-y-3">
+				<h2 class="text-xl font-bold">🌭 Gill-O-Meter scores</h2>
+				<p class="text-sm text-gray-400">
+					Score your hot dogs out of 10 for each category. Unscored ones are listed first; tap one to score it, then save once.
+					Leave a category as – if you can't judge it.
+				</p>
+				<button type="button" id="scoresLoad" class="btn-alt">Load hot dogs</button>
+				<ul id="scoresList" class="space-y-2"></ul>
+				<button type="button" id="scoresSave" class="btn w-full hidden">Save scores</button>
+				<p id="scoresStatus" class="text-sm text-gray-300"></p>
+			</div>
 		</section>
 
 		<script>
@@ -154,6 +173,7 @@ import Analytics from '../components/Analytics.astro';
 			import 'leaflet/dist/leaflet.css';
 			import exifr from 'exifr';
 			import { trackEvent } from '../scripts/analytics.js';
+			import { CATEGORIES, cleanScores, overallScore, verdict, formatScore } from '../data/gillometer.js';
 
 			const OWNER = 'richard-gill';
 			const REPO = 'richardgill.net';
@@ -364,6 +384,20 @@ import Analytics from '../components/Analytics.astro';
 
 			const jsString = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, ' ')}'`;
 
+			// ---------- Gill-O-Meter ----------
+			// "scores: { sausage: 9, bun: 7 }" for hotdogImages.js, or '' if nothing is scored.
+			function scoresLine(scores) {
+				const clean = cleanScores(scores);
+				const parts = CATEGORIES.filter((c) => clean[c.key] != null).map((c) => `${c.key}: ${clean[c.key]}`);
+				return parts.length ? `scores: { ${parts.join(', ')} }` : '';
+			}
+			const readSelects = (root) =>
+				Object.fromEntries([...root.querySelectorAll('select[data-score]')].map((s) => [s.dataset.score, s.value]));
+			const overallText = (scores) => {
+				const o = overallScore(scores);
+				return o == null ? 'Not scored yet' : `Overall ${formatScore(o)}/10 · ${verdict(o)}`;
+			};
+
 			function addEntry(source, entry) {
 				const block =
 					`\t{\n` +
@@ -376,7 +410,7 @@ import Analytics from '../components/Analytics.astro';
 					(entry.boughtBy ? `\t\tboughtBy: ${jsString(entry.boughtBy)},\n` : '') +
 					`\t\twidth: ${entry.width}, height: ${entry.height},\n` +
 					`\t\tlat: ${entry.lat}, lng: ${entry.lng},\n` +
-					(entry.rating ? `\t\trating: ${entry.rating},\n` : '') +
+					(scoresLine(entry.scores) ? `\t\t${scoresLine(entry.scores)},\n` : '') +
 					`\t},\n`;
 				// Keep the "Where Next?" placeholder as the last item.
 				const whereNext = source.search(/\t\{\s*\n\s*file: 'wherenext\.webp'/);
@@ -549,27 +583,151 @@ import Analytics from '../components/Analytics.astro';
 				}
 			});
 
+			// ---------- Gill-O-Meter scores for existing hot dogs ----------
+			const blockScores = (block) => {
+				const m = block.match(/\n\t\tscores: \{([^}]*)\}/);
+				if (!m) return {};
+				return Object.fromEntries([...m[1].matchAll(/(\w+):\s*(\d+)/g)].map(([, k, v]) => [k, Number(v)]));
+			};
+			function setBlockScores(block, scores, eol) {
+				const line = scoresLine(scores);
+				if (/\n\t\tscores: \{[^}]*\},?/.test(block)) {
+					// Replace the existing line, or drop it if every category was cleared.
+					return line
+						? block.replace(/(\n\t\t)scores: \{[^}]*\}/, `$1${line}`)
+						: block.replace(/\r?\n\t\tscores: \{[^}]*\},?/, '');
+				}
+				if (!line) return block;
+				// No scores yet: add them as the last property (making sure the line before ends with a comma).
+				return block.replace(/(\S)([ \t]*)(\r?\n\t\},?)$/, (_, last, sp, close) =>
+					`${last}${last === ',' ? '' : ','}${sp}${eol}\t\t${line},${close}`,
+				);
+			}
+			const sameScores = (a, b) => scoresLine(a) === scoresLine(b);
+
+			$('scoresLoad').addEventListener('click', async () => {
+				$('scoresStatus').textContent = 'Loading…';
+				try {
+					const file = await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}?ref=${BRANCH}`);
+					const source = b64ToUtf8(file.content);
+					const dogs = (source.match(BLOCK_RE) || [])
+						.map((b) => ({ file: blockFile(b), title: blockField(b, 'title'), scores: cleanScores(blockScores(b)) }))
+						.filter((d) => d.file && d.file !== 'wherenext.webp')
+						.sort((a, b) => Number(overallScore(a.scores) != null) - Number(overallScore(b.scores) != null)); // unscored first
+					$('scoresList').replaceChildren(
+						...dogs.map((d) => {
+							const li = document.createElement('li');
+							li.dataset.file = d.file;
+							li.dataset.original = JSON.stringify(d.scores);
+							const det = document.createElement('details');
+							det.className = 'bg-[#242424] rounded-lg';
+							const sum = document.createElement('summary');
+							sum.className = 'flex items-center gap-2 p-2 cursor-pointer';
+							const img = document.createElement('img');
+							img.src = `/images/thumbs/sm/${encodeURIComponent(d.file)}`;
+							img.alt = '';
+							img.className = 'w-12 h-12 object-cover rounded shrink-0';
+							const text = document.createElement('span');
+							text.className = 'flex-1 min-w-0';
+							const name = document.createElement('span');
+							name.className = 'block text-sm truncate';
+							name.textContent = d.title || d.file;
+							const overall = document.createElement('span');
+							overall.className = 'block text-xs text-gray-400';
+							overall.dataset.overall = '';
+							overall.textContent = overallText(d.scores);
+							text.append(name, overall);
+							sum.append(img, text);
+							const body = document.createElement('div');
+							body.className = 'px-3 pb-3 space-y-2';
+							for (const c of CATEGORIES) {
+								const label = document.createElement('label');
+								label.className = 'flex items-center justify-between gap-3';
+								const span = document.createElement('span');
+								span.className = 'text-sm';
+								span.textContent = `${c.emoji} ${c.label}`;
+								const sel = document.createElement('select');
+								sel.className = 'field !w-24 !p-2';
+								sel.dataset.score = c.key;
+								for (const v of ['', 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]) {
+									const o = document.createElement('option');
+									o.value = v;
+									o.textContent = v === '' ? '–' : v;
+									sel.append(o);
+								}
+								sel.value = d.scores[c.key] ?? '';
+								label.append(span, sel);
+								body.append(label);
+							}
+							body.addEventListener('change', () => {
+								overall.textContent = overallText(readSelects(body));
+							});
+							det.append(sum, body);
+							li.append(det);
+							return li;
+						}),
+					);
+					$('scoresSave').classList.remove('hidden');
+					const unscored = dogs.filter((d) => overallScore(d.scores) == null).length;
+					$('scoresStatus').textContent = `${unscored} of ${dogs.length} not scored yet.`;
+				} catch (e) {
+					$('scoresStatus').textContent = `❌ ${e.message}`;
+				}
+			});
+
+			$('scoresSave').addEventListener('click', async () => {
+				const changes = [...document.querySelectorAll('#scoresList li')]
+					.map((li) => ({ li, file: li.dataset.file, scores: cleanScores(readSelects(li)) }))
+					.filter((c) => !sameScores(c.scores, JSON.parse(c.li.dataset.original)));
+				if (!changes.length) return ($('scoresStatus').textContent = 'Nothing changed.');
+				$('scoresSave').disabled = true;
+				$('scoresStatus').textContent = 'Saving…';
+				try {
+					// Re-read the latest file so we never overwrite an upload made meanwhile.
+					const file = await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}?ref=${BRANCH}`);
+					let source = b64ToUtf8(file.content);
+					const eol = source.includes('\r\n') ? '\r\n' : '\n';
+					const byFile = Object.fromEntries(changes.map((c) => [c.file, c.scores]));
+					let applied = 0;
+					source = source.replace(BLOCK_RE, (block) => {
+						const f = blockFile(block);
+						if (!(f in byFile)) return block;
+						applied++;
+						return setBlockScores(block, byFile[f], eol);
+					});
+					await gh(`/repos/${OWNER}/${REPO}/contents/${DATA_PATH}`, {
+						method: 'PUT',
+						body: JSON.stringify({
+							message: `Gill-O-Meter scores for ${applied} hot dog${applied === 1 ? '' : 's'}`,
+							content: utf8ToB64(source),
+							sha: file.sha,
+							branch: BRANCH,
+						}),
+					});
+					for (const c of changes) c.li.dataset.original = JSON.stringify(c.scores);
+					trackEvent('scores_saved', { count: applied });
+					$('scoresStatus').textContent = `✅ Saved scores for ${applied} hot dog${applied === 1 ? '' : 's'}. The site updates in a minute or two.`;
+				} catch (e) {
+					$('scoresStatus').textContent = `❌ ${e.message}`;
+				} finally {
+					$('scoresSave').disabled = false;
+				}
+			});
+
 			document.querySelectorAll('#boughtBtns button').forEach((b) =>
 				b.addEventListener('click', () => changeCount(b.dataset.tier, Number(b.dataset.delta))),
 			);
 
-			// ---------- star rating ----------
-			let rating = 0;
-			const starBtns = [...document.querySelectorAll('#stars .star')];
-			function setRating(n) {
-				rating = n;
-				starBtns.forEach((b) => {
-					const on = Number(b.dataset.value) <= n;
-					b.classList.toggle('on', on);
-					b.setAttribute('aria-checked', String(Number(b.dataset.value) === n));
-				});
-			}
-			starBtns.forEach((b) =>
-				b.addEventListener('click', () => {
-					const n = Number(b.dataset.value);
-					setRating(n === rating ? 0 : n); // tap the same star again to clear
-				}),
-			);
+			// ---------- Gill-O-Meter on the upload form ----------
+			const showNewOverall = () => {
+				const scores = readSelects($('newScores'));
+				$('newOverall').textContent = overallScore(scores) == null ? '' : overallText(scores);
+			};
+			$('newScores').addEventListener('change', showNewOverall);
+			const clearNewScores = () => {
+				$('newScores').querySelectorAll('select').forEach((s) => (s.value = ''));
+				showNewOverall();
+			};
 
 			// ---------- publish ----------
 			$('publishBtn').addEventListener('click', async () => {
@@ -606,7 +764,7 @@ import Analytics from '../components/Analytics.astro';
 						country: $('country').value.trim(),
 						width: full.w, height: full.h,
 						lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)),
-						rating,
+						scores: readSelects($('newScores')),
 						// YYYY-MM-DD from the "Date eaten" field (defaults to today); blank = undated.
 						date: /^\d{4}-\d{2}-\d{2}$/.test($('eatenDate').value) ? $('eatenDate').value : '',
 					});
@@ -652,7 +810,7 @@ import Analytics from '../components/Analytics.astro';
 					$('country').value = '';
 					$('eatenDate').value = today();
 					$('dateMsg').textContent = '';
-					setRating(0);
+					clearNewScores();
 					$('preview').classList.add('hidden');
 					loadedImg = null;
 				} catch (e) {

@@ -1,9 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { hotdogImages } from '../data/hotdogImages.js';
-import { hotdogByFile } from '../data/hotdogs.js';
+import { hotdogByFile, formatDate } from '../data/hotdogs.js';
 
-const locations = hotdogImages.filter((img) => img.lat).map((img) => ({ ...img, url: hotdogByFile[img.file]?.url }));
+const locations = hotdogImages
+	.filter((img) => img.lat)
+	.map((img) => ({ ...img, url: hotdogByFile[img.file]?.url, when: formatDate(img.date) }));
 const locationsJson = JSON.stringify(locations);
 ---
 
@@ -235,11 +237,106 @@ const locationsJson = JSON.stringify(locations);
 			background: #f44;
 		}
 
-		.map-nav span {
+		.map-nav > span {
 			font-size: 0.9rem;
 			color: #aaa;
 			min-width: 5rem;
 			text-align: center;
+		}
+
+		.map-nav button:focus-visible,
+		.map-nav .speed:focus-visible {
+			outline: 2px solid #fff;
+			outline-offset: 2px;
+		}
+
+		.map-nav .play {
+			width: auto;
+			border-radius: 999px;
+			padding: 0 1rem;
+			gap: 0.4rem;
+			font-size: 0.9rem;
+			font-weight: 700;
+			background: #f44;
+		}
+
+		.map-nav .play:hover {
+			background: #d33;
+		}
+
+		.map-nav .speed {
+			width: auto;
+			min-width: 2.5rem;
+			padding: 0 0.6rem;
+			font-size: 0.85rem;
+			font-weight: 700;
+			border-radius: 999px;
+		}
+
+		.map-nav .divider {
+			width: 1px;
+			min-width: 0;
+			height: 1.75rem;
+			background: #444;
+		}
+
+		.tour-caption {
+			position: fixed;
+			top: 5.25rem;
+			left: 50%;
+			transform: translateX(-50%);
+			z-index: 10;
+			background: rgba(26, 26, 26, 0.9);
+			backdrop-filter: blur(6px);
+			padding: 0.5rem 1rem;
+			border-radius: 8px;
+			text-align: center;
+			max-width: calc(100vw - 2rem);
+		}
+
+		.tour-caption[hidden] {
+			display: none;
+		}
+
+		.tour-caption .when {
+			font-size: 0.75rem;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: #f87171;
+			font-weight: 700;
+		}
+
+		.tour-caption .where {
+			font-weight: 700;
+			color: #fff;
+		}
+
+		.tour-caption .step {
+			font-size: 0.8rem;
+			color: #aaa;
+		}
+
+		:global(.tour-mover) {
+			font-size: 22px;
+			line-height: 1;
+			filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+		}
+
+		@media (max-width: 640px) {
+			.map-nav {
+				left: 50%;
+				right: auto;
+				transform: translateX(-50%);
+				bottom: 4.5rem;
+				gap: 0.6rem;
+				padding: 0.45rem 0.7rem;
+			}
+			.map-nav > span {
+				min-width: 3.5rem;
+			}
+			.map-nav .play .label {
+				display: none;
+			}
 		}
 	</style>
 
@@ -256,14 +353,33 @@ const locationsJson = JSON.stringify(locations);
 
 	<a href="/" class="map-back text-red-400 no-underline hover:underline">← Gallery</a>
 
+	<div class="tour-caption" id="tour-caption" hidden aria-live="polite">
+		<div class="when" id="tour-when"></div>
+		<div class="where" id="tour-where"></div>
+		<div class="step" id="tour-step"></div>
+	</div>
+
 	<div class="map-nav">
-		<button id="prev-marker">
+		<button id="tour-play" class="play" type="button" aria-label="Play the tour">
+			<svg id="tour-icon-play" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+			<svg id="tour-icon-pause" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" style="display:none"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+			<span class="label" id="tour-play-label">Play tour</span>
+		</button>
+		<button id="tour-speed" class="speed" type="button" aria-label="Tour speed: normal" title="Tour speed">1×</button>
+		<button id="fit-all" type="button" aria-label="Show all hot dogs" title="Show all hot dogs">
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline>
+				<line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line>
+			</svg>
+		</button>
+		<span class="divider" aria-hidden="true"></span>
+		<button id="prev-marker" type="button" aria-label="Previous hot dog">
 			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
 				<polyline points="15 18 9 12 15 6"></polyline>
 			</svg>
 		</button>
 		<span id="marker-label">1 / 1</span>
-		<button id="next-marker">
+		<button id="next-marker" type="button" aria-label="Next hot dog">
 			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
 				<polyline points="9 18 15 12 9 6"></polyline>
 			</svg>
@@ -275,6 +391,7 @@ const locationsJson = JSON.stringify(locations);
 		import 'leaflet.markercluster';
 		import 'leaflet/dist/leaflet.css';
 		import 'leaflet.markercluster/dist/MarkerCluster.css';
+		import { trackEvent } from '../scripts/analytics.js';
 
 		const locationsData = JSON.parse(document.getElementById('map-data').textContent);
 
@@ -330,6 +447,19 @@ const locationsJson = JSON.stringify(locations);
 			return n ? `<div class="stars" aria-label="${n} out of 5 stars">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</div>` : '';
 		};
 
+		function popupHtml(loc) {
+			return (
+				`<div class="popup-content">` +
+				`<img src="/images/${encodeURIComponent(loc.file)}" alt="${esc(loc.title)}" loading="lazy" width="280" height="200">` +
+				`<h3>${esc(loc.title)}</h3>` +
+				starsHtml(loc.rating) +
+				`<p>${esc(loc.description)}</p>` +
+				(loc.boughtBy ? `<p class="bought">🌭 Bought by ${esc(loc.boughtBy)}</p>` : '') +
+				(loc.url ? `<p><a href="${loc.url}" style="color:#f87171">View this hot dog ›</a></p>` : '') +
+				`</div>`
+			);
+		}
+
 		locationsData.forEach((loc) => {
 			const marker = L.marker([loc.lat, loc.lng], {
 				icon: createPinIcon(),
@@ -358,17 +488,7 @@ const locationsJson = JSON.stringify(locations);
 				opacity: 1,
 			});
 
-			const popupHtml =
-				`<div class="popup-content">` +
-				`<img src="${src}" alt="${title}" loading="lazy" width="280" height="200">` +
-				`<h3>${title}</h3>` +
-				starsHtml(loc.rating) +
-				`<p>${description}</p>` +
-				bought +
-				(loc.url ? `<p><a href="${loc.url}" style="color:#f87171">View this hot dog ›</a></p>` : '') +
-				`</div>`;
-
-			marker.bindPopup(popupHtml, { maxWidth: 320, minWidth: 200 });
+			marker.bindPopup(popupHtml(loc), { maxWidth: 320, minWidth: 200 });
 
 			marker.on('click', function () {
 				this.closeTooltip();
@@ -403,12 +523,198 @@ const locationsJson = JSON.stringify(locations);
 			document.getElementById('marker-label').textContent = `1 / ${markers.length}`;
 		}
 
+		// ---------- fit all locations ----------
+		const allBounds = L.latLngBounds(locationsData.map((l) => [l.lat, l.lng]));
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		function fitAll(animate = !reduceMotion) {
+			map.closePopup();
+			const opts = { padding: [60, 60] };
+			if (animate) map.flyToBounds(allBounds, { ...opts, duration: 1.2 });
+			else map.fitBounds(allBounds, opts);
+		}
+		document.getElementById('fit-all').addEventListener('click', () => {
+			stopTour();
+			fitAll();
+		});
+
+		// ---------- animated tour playback ----------
+		// Every dated hot dog, oldest first: fly between them, drawing the route as we go.
+		const stops = locationsData.filter((l) => /^\d{4}/.test(l.date || '')).sort((a, b) => a.date.localeCompare(b.date));
+		const routeLayer = L.layerGroup().addTo(map);
+		const routeStyle = { color: '#f87171', weight: 3, opacity: 0.85, dashArray: '6 8', interactive: false };
+		const playBtn = document.getElementById('tour-play');
+		const speedBtn = document.getElementById('tour-speed');
+		const caption = document.getElementById('tour-caption');
+		let step = 0; // next stop to visit
+		let playing = false;
+		let run = 0; // bumps to cancel whatever is in flight
+		let speed = 1;
+		const SPEEDS = [1, 2, 4];
+
+		const sleep = (ms) => new Promise((r) => setTimeout(r, ms / speed));
+		// Resolve when the map finishes moving (with a fallback in case it doesn't move at all).
+		const moved = (start, ms) =>
+			new Promise((resolve) => {
+				const done = () => {
+					clearTimeout(t);
+					map.off('moveend', done);
+					resolve();
+				};
+				const t = setTimeout(done, ms + 400);
+				map.once('moveend', done);
+				start();
+			});
+
+		function drawLeg(from, to, ms) {
+			const a = L.latLng(from.lat, from.lng);
+			const b = L.latLng(to.lat, to.lng);
+			const line = L.polyline([a, a], routeStyle).addTo(routeLayer);
+			if (reduceMotion || ms <= 0) {
+				line.setLatLngs([a, b]);
+				return Promise.resolve();
+			}
+			const mover = L.marker(a, {
+				icon: L.divIcon({ html: '🌭', className: 'tour-mover', iconSize: [24, 24], iconAnchor: [12, 12] }),
+				interactive: false,
+				keyboard: false,
+			}).addTo(map);
+			const myRun = run;
+			return new Promise((resolve) => {
+				const t0 = performance.now();
+				const frame = (now) => {
+					const t = Math.min(1, (now - t0) / ms);
+					const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; // ease in-out
+					const p = L.latLng(a.lat + (b.lat - a.lat) * e, a.lng + (b.lng - a.lng) * e);
+					line.setLatLngs([a, p]);
+					mover.setLatLng(p);
+					if (t < 1 && myRun === run) requestAnimationFrame(frame);
+					else {
+						line.setLatLngs([a, b]);
+						mover.remove();
+						resolve();
+					}
+				};
+				requestAnimationFrame(frame);
+			});
+		}
+
+		function showCaption(i) {
+			const s = stops[i];
+			document.getElementById('tour-when').textContent = s.when || '';
+			document.getElementById('tour-where').textContent = [s.title, s.country].filter(Boolean).join(', ');
+			document.getElementById('tour-step').textContent = `Stop ${i + 1} of ${stops.length}`;
+			caption.hidden = false;
+		}
+
+		function setPlaying(on) {
+			playing = on;
+			document.getElementById('tour-icon-play').style.display = on ? 'none' : '';
+			document.getElementById('tour-icon-pause').style.display = on ? '' : 'none';
+			const label = on ? 'Pause' : step > 0 && step < stops.length ? 'Resume' : 'Play tour';
+			document.getElementById('tour-play-label').textContent = label;
+			playBtn.setAttribute('aria-label', on ? 'Pause the tour' : `${label === 'Play tour' ? 'Play' : 'Resume'} the tour`);
+		}
+
+		async function playTour() {
+			if (!stops.length) return;
+			if (step >= stops.length) {
+				// Start again from the beginning.
+				step = 0;
+				routeLayer.clearLayers();
+			}
+			if (step === 0) trackEvent('map_tour_play', { stops: stops.length });
+			const myRun = ++run;
+			setPlaying(true);
+			markers.forEach((m) => m.closePopup());
+			const anim = !reduceMotion;
+
+			while (step < stops.length) {
+				const here = stops[step];
+				const prev = stops[step - 1];
+				showCaption(step);
+				map.closePopup();
+
+				if (prev && (prev.lat !== here.lat || prev.lng !== here.lng)) {
+					// Zoom out to see both ends, then travel along the route.
+					const legBounds = L.latLngBounds([prev.lat, prev.lng], [here.lat, here.lng]);
+					await moved(
+						() => (anim ? map.flyToBounds(legBounds, { padding: [90, 90], maxZoom: 7, duration: 1.2 / speed }) : map.fitBounds(legBounds, { padding: [90, 90], maxZoom: 7 })),
+						1200 / speed,
+					);
+					if (myRun !== run) return;
+					await drawLeg(prev, here, anim ? 1100 / speed : 0);
+					if (myRun !== run) return;
+				}
+
+				// Arrive: zoom in and show the hot dog.
+				await moved(
+					() => (anim ? map.flyTo([here.lat, here.lng], 10, { duration: 1.1 / speed }) : map.setView([here.lat, here.lng], 10)),
+					1100 / speed,
+				);
+				if (myRun !== run) return;
+				L.popup({ maxWidth: 320, minWidth: 200, autoPanPaddingTopLeft: [20, 170], autoPanPaddingBottomRight: [20, 90] })
+					.setLatLng([here.lat, here.lng])
+					.setContent(popupHtml(here))
+					.openOn(map);
+				await sleep(2600);
+				if (myRun !== run) return;
+				step++;
+			}
+
+			// The end: show the whole route.
+			map.closePopup();
+			document.getElementById('tour-when').textContent = 'The tour so far';
+			document.getElementById('tour-where').textContent = `${stops.length} hot dogs, ${stops[0].when.split(' ').pop()} to ${stops.at(-1).when.split(' ').pop()}`;
+			const undated = locationsData.length - stops.length;
+			document.getElementById('tour-step').textContent = undated ? `Plus ${undated} from before I kept track of dates` : '';
+			const routeBounds = L.latLngBounds(stops.map((s) => [s.lat, s.lng]));
+			if (anim) map.flyToBounds(routeBounds, { padding: [60, 60], duration: 1.5 });
+			else map.fitBounds(routeBounds, { padding: [60, 60] });
+			setPlaying(false);
+		}
+
+		function pauseTour() {
+			if (!playing) return;
+			run++; // cancel the step in flight; `step` remembers where to resume
+			setPlaying(false);
+		}
+
+		function stopTour() {
+			if (!playing && !step) return;
+			run++;
+			step = 0;
+			routeLayer.clearLayers();
+			caption.hidden = true;
+			map.closePopup();
+			setPlaying(false);
+		}
+
+		playBtn.addEventListener('click', () => (playing ? pauseTour() : playTour()));
+		speedBtn.addEventListener('click', () => {
+			speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+			speedBtn.textContent = `${speed}×`;
+			speedBtn.setAttribute('aria-label', `Tour speed: ${speed === 1 ? 'normal' : `${speed} times`}`);
+		});
+		// Touching the map takes over from the tour.
+		for (const type of ['pointerdown', 'wheel']) {
+			map.getContainer().addEventListener(type, pauseTour, { passive: true });
+		}
+		document.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape' && playing) pauseTour();
+		});
+		if (!stops.length) {
+			playBtn.disabled = true;
+			speedBtn.disabled = true;
+		}
+
 		document.getElementById('prev-marker').addEventListener('click', () => {
+			stopTour();
 			currentIndex = (currentIndex - 1 + markers.length) % markers.length;
 			flyToMarker(currentIndex);
 		});
 
 		document.getElementById('next-marker').addEventListener('click', () => {
+			stopTour();
 			currentIndex = (currentIndex + 1) % markers.length;
 			flyToMarker(currentIndex);
 		});

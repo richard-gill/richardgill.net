@@ -3,6 +3,7 @@
 // Slugs come from the title, so a new hot dog added in /admin gets a page automatically.
 // To pin a URL, add `slug: 'my-url'` to the entry in hotdogImages.js.
 import { hotdogImages } from './hotdogImages.js';
+import { cleanScores, overallScore, verdict, score10 } from './gillometer.js';
 
 export const slugify = (s) =>
 	String(s)
@@ -39,8 +40,14 @@ export const hotdogs = hotdogImages
 		let slug = base;
 		for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
 		used.add(slug);
+		const scores = cleanScores(img.scores);
+		const overall = overallScore(scores);
 		return {
 			...img,
+			scores,
+			overall, // Gill-O-Meter score out of 10, or null
+			verdict: verdict(overall),
+			score10: score10(img), // overall, else old stars × 2, else null (for sorting/filtering)
 			slug,
 			url: `/hotdogs/${slug}`,
 			countrySlug: slugify(img.country),

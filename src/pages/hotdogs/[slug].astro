@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import GillOMeter from '../../components/GillOMeter.astro';
+import { formatScore } from '../../data/gillometer.js';
 import { hotdogs, countries, formatDate, isoDate, imagePath, inCountry, SITE_NAME } from '../../data/hotdogs.js';
 
 export function getStaticPaths() {
@@ -19,12 +21,13 @@ const abs = (p) => new URL(p, site).toString();
 
 const dateText = formatDate(dog.date);
 const rating = Math.max(0, Math.min(5, Math.round(Number(dog.rating) || 0)));
-const stars = rating ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : '';
+// Old star rating, shown only until the hot dog has Gill-O-Meter scores.
+const stars = rating && dog.overall == null ? '★'.repeat(rating) + '☆'.repeat(5 - rating) : '';
 const hotDogWords = /hot ?dog|currywurst/i.test(dog.title) ? dog.title : `${dog.title} hot dog`;
 const pageTitle = `${hotDogWords}, ${dog.country} | Hot Dog World Tour`;
 const metaDescription = [
 	dog.description,
-	rating ? `Rated ${rating}/5.` : '',
+	dog.overall != null ? `Wiener Score ${formatScore(dog.overall)}/10 (${dog.verdict.replace(/[^\w\s!'-]/g, '').trim()}).` : rating ? `Rated ${rating}/5.` : '',
 	dateText ? `Eaten ${dateText}.` : '',
 	`One of ${hotdogs.length} hot dogs on Richard Gill's Hot Dog World Tour.`,
 ]
@@ -126,6 +129,12 @@ const jsonLd = [
 				<p class="mt-3 text-sm">
 					<a href="/map" class="text-red-400 hover:underline">🗺️ See it on the World Tour map</a>
 				</p>
+			)}
+			{dog.overall != null && (
+				<div class="mt-6">
+					<GillOMeter scores={dog.scores} overall={dog.overall} verdict={dog.verdict} />
+					<p class="mt-2 text-sm"><a href="/leaderboards" class="text-red-400 hover:underline">🏆 See the Gill-O-Meter leaderboards</a></p>
+				</div>
 			)}
 		</article>
 
