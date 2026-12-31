@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { hotdogsBought } from '../data/hotdogsBought.js';
 import Analytics from '../components/Analytics.astro';
+import ConsentBanner from '../components/ConsentBanner.astro';
 import { SITE_NAME } from '../data/hotdogs.js';
 
 interface Props {
@@ -103,12 +104,12 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 	</head>
 	<body class="bg-[#1a1a1a] text-white p-8 md:p-8">
 		{nav && (
-			<nav class="flex flex-wrap justify-center gap-x-4 gap-y-1 -mt-4 mb-6 text-xs uppercase tracking-wider" aria-label="Main">
+			<nav class="flex flex-wrap justify-center gap-x-4 -mt-5 mb-5 text-xs uppercase tracking-wider" aria-label="Main">
 				{navLinks.map((link) => (
 					<a
 						href={link.href}
 						aria-current={isActive(link.href) ? 'page' : undefined}
-						class={`transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
+						class={`py-1 transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
 					>
 						{link.label}
 					</a>
@@ -189,12 +190,12 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 				</span>
 			</a>
 			{nav && (
-				<nav class="flex flex-wrap justify-center gap-x-4 gap-y-2 max-w-[26rem] mx-auto mt-6 mb-4 pt-4 border-t border-gray-800 text-sm" aria-label="Footer">
+				<nav class="flex flex-wrap justify-center gap-x-4 max-w-[26rem] mx-auto mt-6 mb-4 pt-4 border-t border-gray-800 text-sm" aria-label="Footer">
 					{navLinks.map((link) => (
 						<a
 							href={link.href}
 							aria-current={isActive(link.href) ? 'page' : undefined}
-							class={`transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
+							class={`py-1 transition-colors ${isActive(link.href) ? 'text-red-400 underline underline-offset-4' : 'no-underline text-gray-400 hover:text-white'}`}
 						>
 							{link.label}
 						</a>
@@ -205,5 +206,6 @@ const totalBought = hotdogTiers.reduce((sum, t) => sum + boughtCount(t.key), 0);
 				richardgill.net &copy; {year}
 			</p>
 		</footer>
+		<ConsentBanner />
 	</body>
 </html>

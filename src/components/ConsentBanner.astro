@@ -1,0 +1,41 @@
+---
+// Cookie banner for Analytics.astro. Must be placed in <body>: a <div> in <head> ends
+// the head early, so the banner paints before the CSS loads and causes a layout shift.
+import { GA_MEASUREMENT_ID } from './Analytics.astro';
+---
+
+{GA_MEASUREMENT_ID && (
+	<>
+		<div
+			id="consent-banner"
+			hidden
+			role="region"
+			aria-label="Cookie choice"
+			class="fixed bottom-3 inset-x-3 z-[2000] mx-auto max-w-md rounded-xl border border-gray-700 bg-[#222]/95 backdrop-blur p-4 text-sm text-gray-200 shadow-xl"
+		>
+			<p class="mb-3">
+				Can I use analytics cookies to see which hot dogs people like? No ads, nothing sold.
+			</p>
+			<div class="flex gap-2 justify-end">
+				<button type="button" data-consent="denied" class="px-3 py-1.5 rounded-lg border border-gray-500 hover:bg-white/10">No thanks</button>
+				<button type="button" data-consent="granted" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700">Accept</button>
+			</div>
+		</div>
+		<script is:inline>
+			(() => {
+				const banner = document.getElementById('consent-banner');
+				let choice = null;
+				try { choice = localStorage.getItem('analytics-consent'); } catch {}
+				if (choice) return;
+				banner.hidden = false;
+				banner.addEventListener('click', (e) => {
+					const value = e.target.closest('[data-consent]')?.dataset.consent;
+					if (!value) return;
+					try { localStorage.setItem('analytics-consent', value); } catch {}
+					window.gtag('consent', 'update', { analytics_storage: value });
+					banner.remove();
+				});
+			})();
+		</script>
+	</>
+)}
