@@ -28,7 +28,7 @@ const field =
 		<form id="fan-form" class="space-y-5" novalidate>
 			<div>
 				<label for="photo" class="block font-semibold mb-1">Your hot dog photo <span class="text-red-400" aria-hidden="true">*</span></label>
-				<input id="photo" name="photo" type="file" accept="image/*" required class="block w-full text-sm text-gray-300 file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-red-500 file:text-white file:font-semibold hover:file:bg-red-600" aria-describedby="photo-help" />
+				<input id="photo" name="photo" type="file" accept="image/*" required class="block w-full text-sm text-gray-300 file:mr-3 file:px-4 file:py-2 file:rounded-lg file:border-0 file:bg-red-600 file:text-white file:font-semibold hover:file:bg-red-700" aria-describedby="photo-help" />
 				<p id="photo-help" class="text-xs text-gray-400 mt-1">A JPEG, PNG or phone photo. It's resized before upload and its hidden details (like GPS) are removed.</p>
 				<img id="preview" alt="Preview of your photo" class="hidden mt-3 max-h-72 rounded-lg" />
 			</div>
@@ -74,7 +74,7 @@ const field =
 				</span>
 			</label>
 
-			<button id="send" type="submit" class="w-full px-5 py-3 rounded-xl bg-red-500 text-white font-bold hover:bg-red-600 disabled:opacity-60 transition-colors">
+			<button id="send" type="submit" class="w-full px-5 py-3 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 disabled:opacity-60 transition-colors">
 				Send my hot dog
 			</button>
 			<p id="form-status" class="text-sm" role="status" aria-live="polite"></p>
@@ -86,7 +86,7 @@ const field =
 			<p class="text-gray-300 mb-4">Your hot dog is waiting for approval. Once it's checked, it'll appear in the gallery and on the fan map.</p>
 			<div class="flex flex-wrap justify-center gap-3">
 				<a href="/fans" class="px-4 py-2 rounded-lg border-2 border-red-400 text-white no-underline hover:bg-red-400/15">See the gallery</a>
-				<button type="button" id="send-another" class="px-4 py-2 rounded-lg bg-red-500 text-white font-semibold hover:bg-red-600">Send another</button>
+				<button type="button" id="send-another" class="px-4 py-2 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700">Send another</button>
 			</div>
 		</section>
 	</main>

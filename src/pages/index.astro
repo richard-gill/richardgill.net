@@ -109,6 +109,9 @@ const selectClass =
 	<header class="text-center mb-8 max-w-3xl mx-auto">
 		<img
 			src="/images/thumbs/hotdoglogo.webp"
+			srcset="/images/thumbs/sm/hotdoglogo.webp 200w, /images/thumbs/hotdoglogo.webp 400w"
+			sizes="200px"
+			fetchpriority="high"
 			alt="Richard Gill's Hot Dog World Tour"
 			width="400"
 			height="412"
@@ -193,13 +196,12 @@ const selectClass =
 						<span class="block overflow-hidden rounded bg-[#2a2a2a]">
 							<img
 								src={imagePath(item.file, 'thumbs')}
-								srcset={`${imagePath(item.file, 'thumbs/sm')} 500w, ${imagePath(item.file, 'thumbs')} 800w`}
-								sizes="(max-width: 500px) 100vw, (max-width: 900px) 50vw, 33vw"
+								srcset={`${imagePath(item.file, 'thumbs/sm')} 500w, ${imagePath(item.file, 'thumbs/md')} 640w, ${imagePath(item.file, 'thumbs')} 800w`}
+								sizes="(max-width: 500px) calc(100vw - 4rem), (max-width: 900px) calc(50vw - 2.5rem), calc(33vw - 2rem)"
 								alt={item.url ? `${item.title}: ${item.description}` : item.title}
 								width={item.width}
 								height={item.height}
 								loading={item.index < 6 ? 'eager' : 'lazy'}
-								fetchpriority={item.index < 3 ? 'high' : undefined}
 								decoding="async"
 								class="w-full h-auto block transition-transform duration-300"
 							/>
@@ -259,7 +261,7 @@ const selectClass =
 			</h2>
 			<p class="text-lg text-gray-300 mb-6">Eating my way around the world since {firstYear}.</p>
 			<div class="flex flex-wrap justify-center gap-3">
-				<a href="/map" class="px-5 py-2.5 rounded-xl bg-red-500 text-white font-semibold no-underline hover:bg-red-600 transition-colors">🗺️ Explore the tour</a>
+				<a href="/map" class="px-5 py-2.5 rounded-xl bg-red-600 text-white font-semibold no-underline hover:bg-red-700 transition-colors">🗺️ Explore the tour</a>
 				<a href="/hotornot" class="px-5 py-2.5 rounded-xl border-2 border-red-400 text-white font-semibold no-underline hover:bg-red-400/15 transition-colors">🔥 Rate my hot dogs</a>
 			</div>
 		</div>
